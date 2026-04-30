@@ -1,0 +1,644 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+    <meta charset="UTF-8">
+    <script src="https://js.zohostatic.com/creator/widgets/version/1.0/widgetsdk-min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&display=swap"
+        rel="stylesheet">
+
+    <style>
+        *,
+        *::before,
+        *::after {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        html,
+        body {
+            height: 100%;
+            font-family: 'DM Sans', sans-serif;
+            background: #fff;
+            overflow: hidden;
+        }
+
+        .widget-container {
+            height: 100%;
+            padding: 18px 20px 12px;
+            display: flex;
+            flex-direction: column;
+            background: #fff;
+        }
+
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            flex-shrink: 0;
+            margin-bottom: 12px;
+        }
+
+        .title {
+            font-size: 15px;
+            font-weight: 700;
+            color: #1e293b;
+            letter-spacing: -0.4px;
+        }
+
+        .subtitle {
+            font-size: 11.5px;
+            color: #94a3b8;
+            font-weight: 500;
+            margin-top: 3px;
+        }
+
+        .export-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 6px 14px;
+            border-radius: 7px;
+            font-size: 12px;
+            color: white;
+            font-weight: 600;
+            background-color: #1a56db;
+            font-family: inherit;
+            cursor: pointer;
+            border: 1px solid transparent;
+            transition: all 0.18s;
+            white-space: nowrap;
+        }
+
+        .export-btn:hover {
+            background: #1446bc;
+            transform: translateY(-1px);
+            box-shadow: 0 4px 14px rgba(26, 86, 219, 0.28);
+        }
+
+        .export-btn:active {
+            transform: scale(0.96);
+        }
+
+        #bubbleArea {
+            flex: 1;
+            position: relative;
+            background: #f0f4fb;
+            border-radius: 16px;
+            border: 1.5px solid #e4eaf5;
+            overflow: hidden;
+            height: 500px !important;
+        }
+
+        #threeCanvas {
+            display: block;
+            width: 100% !important;
+            height: 100% !important;
+        }
+
+        #labelLayer {
+            position: absolute;
+            inset: 0;
+            pointer-events: none;
+            overflow: hidden;
+        }
+
+        .bubble-label {
+            position: absolute;
+            transform: translate(-50%, -50%);
+            text-align: center;
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 0.45s ease;
+            line-height: 1.2;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 1px;
+        }
+
+        .bubble-label.visible {
+            opacity: 1;
+        }
+
+        .lbl-name {
+            display: block;
+            font-family: 'DM Sans', sans-serif;
+            font-weight: 600;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            letter-spacing: -0.2px;
+        }
+
+        .lbl-count {
+            display: block;
+            font-family: 'DM Sans', sans-serif;
+            font-weight: 800;
+            letter-spacing: -0.5px;
+        }
+
+        .status {
+            position: absolute;
+            inset: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 12px;
+            font-size: 13px;
+            color: #94a3b8;
+            font-weight: 500;
+            background: #f0f4fb;
+            z-index: 10;
+        }
+
+        .spinner {
+            width: 26px;
+            height: 26px;
+            border: 2.5px solid #dde4f0;
+            border-top-color: #818cf8;
+            border-radius: 50%;
+            animation: spin 0.75s linear infinite;
+        }
+
+        @keyframes spin {
+            to {
+                transform: rotate(360deg);
+            }
+        }
+
+        #legendBar {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 7px 14px;
+            flex-shrink: 0;
+            margin-top: 10px;
+            padding: 0 2px;
+            opacity: 0;
+            transition: opacity 0.5s;
+        }
+
+        #legendBar.visible {
+            opacity: 1;
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 11px;
+            font-weight: 600;
+            color: #64748b;
+        }
+
+        .legend-dot {
+            width: 9px;
+            height: 9px;
+            border-radius: 50%;
+            flex-shrink: 0;
+        }
+
+        #tooltip {
+            position: fixed;
+            background: #1e293b;
+            color: #fff;
+            font-family: 'DM Sans', sans-serif;
+            padding: 10px 16px;
+            border-radius: 11px;
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 0.12s;
+            z-index: 9999;
+            white-space: nowrap;
+            box-shadow: 0 8px 28px rgba(0, 0, 0, 0.22);
+        }
+
+        #tooltip.show {
+            opacity: 1;
+        }
+
+        .tip-dot {
+            display: inline-block;
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            margin-right: 5px;
+            vertical-align: middle;
+            margin-top: -1px;
+        }
+
+        .tip-name {
+            font-size: 11px;
+            font-weight: 500;
+            color: #94a3b8;
+            margin-bottom: 4px;
+        }
+
+        .tip-count {
+            font-size: 19px;
+            font-weight: 800;
+            line-height: 1;
+        }
+
+        .tip-pct {
+            font-size: 11px;
+            font-weight: 500;
+            color: #64748b;
+            margin-top: 3px;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="widget-container">
+        <div class="header">
+            <div>
+                <div class="title">Repair Request Distribution</div>
+                <div class="subtitle" id="subtitleEl">Loading…</div>
+            </div>
+            <button id="exportBtn" class="export-btn">↓ Export CSV</button>
+        </div>
+        <div id="bubbleArea">
+            <div id="statusArea" class="status">
+                <div class="spinner"></div>
+                <span>Fetching data…</span>
+            </div>
+            <canvas id="threeCanvas"></canvas>
+            <div id="labelLayer"></div>
+        </div>
+        <div id="legendBar"></div>
+    </div>
+    <div id="tooltip">
+        <div class="tip-name" id="tipName"></div>
+        <div class="tip-count" id="tipCount"></div>
+        <div class="tip-pct" id="tipPct"></div>
+    </div>
+
+    <script>
+        (function () {
+
+            const $ = id => document.getElementById(id);
+
+            function setStatus(msg, isError) {
+                const el = $('statusArea');
+                el.style.display = 'flex';
+                el.innerHTML = isError
+                    ? `<span style="color:#ef4444;font-weight:600">⚠ ${msg}</span>`
+                    : `<div class="spinner"></div><span>${msg}</span>`;
+            }
+            function hideStatus() { $('statusArea').style.display = 'none'; }
+
+            async function init() {
+                try {
+                    await ZOHO.CREATOR.init();
+                    setStatus('Fetching records…');
+                    const records = await fetchData();
+                    const data = processData(records);
+                    hideStatus();
+                    $('subtitleEl').textContent = `${data.total} total · ${data.entries.length} categories`;
+                    buildLegend(data.entries);
+                    requestAnimationFrame(() => requestAnimationFrame(() => buildScene(data)));
+                    setupExport(data);
+                } catch (e) { setStatus(e.message || 'Unknown error', true); }
+            }
+
+            async function fetchData() {
+                //const res = await ZOHO.CREATOR.API.getAllRecords({
+                //    appName: 'item-repairr',
+                //    reportName: 'All_Item_Repair_Requests'
+                ////});
+                //if (!res || !res.data) throw new Error('No data returned');
+                //return res.data;
+                let all = [];
+                let page = 1;
+                const pageSize = 200;
+                while (true) {
+                        const res = await ZOHO.CREATOR.API.getAllRecords({
+                            appName: 'item-repairr',
+                            reportName: 'All_Item_Repair_Requests',
+                            page: page,
+                            pageSize: pageSize
+                        });
+
+                        if (!res || !res.data || res.data.length === 0) break;
+
+                        all = all.concat(res.data);
+
+                        // If fewer than 200 returned, we've hit the last page
+                        if (res.data.length < pageSize) break;
+
+                        page++;
+                    }
+
+                return all;
+            }
+
+            function processData(records) {
+                const map = {};
+                records.forEach(r => {
+                    const key = r.Reason?.display_value?.trim() || 'Unknown';
+                    map[key] = (map[key] || 0) + 1;
+                });
+                const total = Object.values(map).reduce((s, v) => s + v, 0);
+
+                const entryPairs = Object.entries(map).sort((a, b) => b[1] - a[1]);
+                const numEntries = entryPairs.length;
+
+                const entries = entryPairs.map(([name, value], i) => {
+                    // Distribute hue evenly around 360° — each category gets a unique color
+                    const h = Math.floor((i / numEntries) * 360);
+                    // Bright, pleasant base color
+                    const baseColor = new THREE.Color(`hsl(${h}, 48%, 64%)`);
+                    // Emissive: deep version for subtle self-glow
+                    const emissiveColor = new THREE.Color(`hsl(${h}, 50%, 25%)`);
+                    // Legend dot
+                    const legendColor = new THREE.Color(`hsl(${h}, 46%, 66%)`);
+
+                    // Dynamic text color based on perceived luminance of base color
+                    // Using relative luminance formula: 0.2126*R + 0.7152*G + 0.0722*B
+                    const lum = 0.2126 * baseColor.r + 0.7152 * baseColor.g + 0.0722 * baseColor.b;
+                    const textColor = lum > 0.55 ? '#1e293b' : '#ffffff';
+                    const textShadow = lum > 0.55
+                        ? '0 1px 4px rgba(255,255,255,0.5)'
+                        : '0 1px 6px rgba(0,0,0,0.35)';
+
+                    return {
+                        name, value,
+                        pct: ((value / total) * 100).toFixed(1),
+                        base: '#' + baseColor.getHexString(),
+                        emissive: '#' + emissiveColor.getHexString(),
+                        legend: '#' + legendColor.getHexString(),
+                        textColor, textShadow
+                    };
+                });
+                return { entries, total };
+            }
+
+            function buildLegend(entries) {
+                const bar = $('legendBar');
+                bar.innerHTML = entries.map(e =>
+                    `<div class="legend-item">
+                <div class="legend-dot" style="background:${e.legend}"></div>
+                <span>${e.name}</span>
+             </div>`).join('');
+                setTimeout(() => bar.classList.add('visible'), 900);
+            }
+
+            function buildScene({ entries }) {
+                const area = $('bubbleArea');
+                const W = area.clientWidth, H = area.clientHeight;
+
+                const renderer = new THREE.WebGLRenderer({ canvas: $('threeCanvas'), antialias: true });
+                renderer.setSize(W, H);
+                renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+                renderer.shadowMap.enabled = true;
+                renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+                renderer.setClearColor(0xf0f4fb, 1);
+
+                const camera = new THREE.PerspectiveCamera(45, W / H, 0.1, 1000);
+                camera.position.set(0, 0, 28);
+
+                const scene = new THREE.Scene();
+                scene.background = new THREE.Color(0xf0f4fb);
+
+                /* ── LIGHTING — strong directional contrast for visible 3D depth ──
+                   Low ambient + strong key light = clear bright/dark gradient
+                   across each sphere. This is what makes them look 3D. */
+
+                // Ambient: LOW — just enough to keep shadows from going pitch black
+                const ambient = new THREE.AmbientLight(0xffffff, 0.35);
+                scene.add(ambient);
+
+                // Key light: strong top-left, creates the main light→shadow gradient
+                const key = new THREE.DirectionalLight(0xfff6ee, 1.1);
+                key.position.set(-6, 10, 12);
+                key.castShadow = true;
+                key.shadow.mapSize.width = 1024;
+                key.shadow.mapSize.height = 1024;
+                key.shadow.bias = -0.001;
+                scene.add(key);
+
+                // Fill light: opposite side, gentle — softens shadow but doesn’t flatten
+                const fill = new THREE.DirectionalLight(0xe8eeff, 0.25);
+                fill.position.set(10, -4, 6);
+                scene.add(fill);
+
+                // Rim light: subtle back-light for edge separation
+                const rim = new THREE.DirectionalLight(0xe0eaff, 0.18);
+                rim.position.set(2, 3, -14);
+                scene.add(rim);
+
+                /* d3 pack */
+                const root = d3.hierarchy({ children: entries })
+                    .sum(d => d.value).sort((a, b) => b.value - a.value);
+                const PACK_SIZE = Math.min(W, H) * 0.94;
+                d3.pack().size([PACK_SIZE, PACK_SIZE]).padding(9)(root);
+
+                const leaves = root.leaves();
+                const meshData = [];
+                const labelEls = [];
+                const scaleState = [];
+
+                const scale = 18 / PACK_SIZE;
+                const offX = PACK_SIZE / 2, offY = PACK_SIZE / 2;
+
+                leaves.forEach((d, i) => {
+                    const r3 = d.r * scale;
+                    const wx = (d.x - offX) * scale;
+                    const wy = -(d.y - offY) * scale;
+
+                    const geo = new THREE.SphereGeometry(r3, 80, 80);
+
+                    /* ── MeshLambertMaterial — ZERO specular = no white spots ever ──
+                       3D depth comes from the low-ambient + strong-key lighting
+                       creating a visible bright→dark gradient across the sphere. */
+                    const mat = new THREE.MeshLambertMaterial({
+                        color: new THREE.Color(d.data.base),
+                        emissive: new THREE.Color(d.data.emissive),
+                        emissiveIntensity: 0.04,
+                    });
+
+                    const mesh = new THREE.Mesh(geo, mat);
+                    mesh.position.set(wx, wy, 0);
+                    mesh.castShadow = true;
+                    mesh.userData = { ...d.data, r3, wx, wy };
+                    mesh.scale.setScalar(0);
+                    scene.add(mesh);
+
+                    const floatPhase = Math.random() * Math.PI * 2;
+                    const floatSpeed = 0.33 + Math.random() * 0.28;
+                    const floatAmt = r3 * 0.06;
+
+                    meshData.push({ mesh, floatPhase, floatSpeed, floatAmt, wx, wy, r3, born: false });
+                    scaleState.push({ current: 0, target: 1 });
+
+                    /* Label */
+                    const lbl = document.createElement('div');
+                    lbl.className = 'bubble-label';
+                    const nameSz = Math.max(8, Math.min(13, d.r * 0.21));
+                    const countSz = Math.max(10, Math.min(24, d.r * 0.36));
+                    const tc = d.data.textColor;
+                    const ts = d.data.textShadow;
+                    if (d.r >= 36) {
+                        lbl.innerHTML = `
+                    <span class="lbl-name" style="font-size:${nameSz}px;max-width:${d.r * 1.6}px;color:${tc};text-shadow:${ts}">${trunc(d.data.name, d.r)}</span>
+                    <span class="lbl-count" style="font-size:${countSz}px;color:${tc};text-shadow:${ts}">${d.data.value}</span>`;
+                    } else if (d.r >= 20) {
+                        lbl.innerHTML = `<span class="lbl-count" style="font-size:${countSz}px;color:${tc};text-shadow:${ts}">${d.data.value}</span>`;
+                    }
+                    $('labelLayer').appendChild(lbl);
+                    labelEls.push(lbl);
+                });
+
+                /* Hover / raycaster */
+                const raycaster = new THREE.Raycaster();
+                const mouse = new THREE.Vector2(-99, -99);
+                const tooltip = $('tooltip');
+                let hovered = null;
+
+                area.addEventListener('mousemove', e => {
+                    const r = area.getBoundingClientRect();
+                    mouse.x = ((e.clientX - r.left) / W) * 2 - 1;
+                    mouse.y = -((e.clientY - r.top) / H) * 2 + 1;
+                    tooltip.style.left = (e.clientX + 16) + 'px';
+                    tooltip.style.top = (e.clientY - 60) + 'px';
+                });
+                area.addEventListener('mouseleave', () => {
+                    mouse.set(-99, -99);
+                    tooltip.classList.remove('show');
+                    if (hovered) {
+                        const oi = meshData.findIndex(m => m.mesh === hovered);
+                        if (oi >= 0) { scaleState[oi].target = 1; resetEmissive(hovered); }
+                        hovered = null;
+                    }
+                });
+
+                function resetEmissive(mesh) {
+                    mesh.material.emissive.set(mesh.userData.emissive);
+                    mesh.material.emissiveIntensity = 0.04;
+                }
+
+                /* Staggered grow-in */
+                const GROW_DUR = 720;
+                meshData.forEach((m, i) => {
+                    const delay = Math.hypot(m.wx, m.wy) * 48;
+                    setTimeout(() => {
+                        m.born = true;
+                        m.bornTime = performance.now();
+                        setTimeout(() => {
+                            if (labelEls[i]) labelEls[i].classList.add('visible');
+                        }, GROW_DUR * 0.7);
+                    }, delay);
+                });
+
+                /* Project 3D → screen */
+                const pv = new THREE.Vector3();
+                function project(pos) {
+                    pv.copy(pos).project(camera);
+                    return { x: (pv.x + 1) / 2 * W, y: (-pv.y + 1) / 2 * H };
+                }
+
+                /* Render loop */
+                const clock = new THREE.Clock();
+                function animate() {
+                    requestAnimationFrame(animate);
+                    const t = clock.getElapsedTime();
+                    const now = performance.now();
+
+                    meshData.forEach((m, i) => {
+                        if (!m.born) return;
+
+                        const growT = Math.min((now - m.bornTime) / GROW_DUR, 1);
+                        const grown = easeBackOut(growT, 1.3);
+
+                        /* Smooth scale lerp for hover */
+                        const st = scaleState[i];
+                        st.current += (st.target - st.current) * 0.11;
+                        m.mesh.scale.setScalar(grown * st.current);
+
+                        /* Float */
+                        const floatY = growT >= 1
+                            ? Math.sin(t * m.floatSpeed + m.floatPhase) * m.floatAmt : 0;
+                        m.mesh.position.y = m.wy + floatY;
+
+                        /* Update label position */
+                        if (labelEls[i]) {
+                            const p = project(m.mesh.position);
+                            labelEls[i].style.left = p.x + 'px';
+                            labelEls[i].style.top = p.y + 'px';
+                        }
+                    });
+
+                    /* Hover detection */
+                    raycaster.setFromCamera(mouse, camera);
+                    const hits = raycaster.intersectObjects(meshData.map(m => m.mesh));
+
+                    if (hits.length) {
+                        const h = hits[0].object;
+                        const idx = meshData.findIndex(m => m.mesh === h);
+                        if (h !== hovered) {
+                            if (hovered) {
+                                const oi = meshData.findIndex(m => m.mesh === hovered);
+                                if (oi >= 0) { scaleState[oi].target = 1; resetEmissive(hovered); }
+                            }
+                            hovered = h;
+                            /* Hover: boost emissive glow */
+                            h.material.emissive.set(h.userData.emissive);
+                            h.material.emissiveIntensity = 0.18;
+                            if (idx >= 0) scaleState[idx].target = 1.09;
+
+                            $('tipName').innerHTML = `<span class="tip-dot" style="background:${h.userData.legend}"></span>${h.userData.name}`;
+                            $('tipCount').textContent = `${h.userData.value} request${h.userData.value !== 1 ? 's' : ''}`;
+                            $('tipPct').textContent = `${h.userData.pct}% of total`;
+                            tooltip.classList.add('show');
+                        }
+                    } else {
+                        if (hovered) {
+                            const oi = meshData.findIndex(m => m.mesh === hovered);
+                            if (oi >= 0) { scaleState[oi].target = 1; resetEmissive(hovered); }
+                            hovered = null;
+                        }
+                        tooltip.classList.remove('show');
+                    }
+
+                    renderer.render(scene, camera);
+                }
+                animate();
+
+                window.addEventListener('resize', () => {
+                    const nW = area.clientWidth, nH = area.clientHeight;
+                    renderer.setSize(nW, nH); camera.aspect = nW / nH;
+                    camera.updateProjectionMatrix();
+                });
+            }
+
+            function easeBackOut(t, o = 1.70158) {
+                return 1 + (o + 1) * Math.pow(t - 1, 3) + o * Math.pow(t - 1, 2);
+            }
+            const trunc = (t, r) => {
+                const m = Math.floor(r / 4.5);
+                return t.length > m ? t.slice(0, m - 1) + '…' : t;
+            };
+
+            function setupExport({ entries }) {
+                $('exportBtn').onclick = () => {
+                    let csv = 'Category,Count,Percentage\n';
+                    entries.forEach(d => { csv += `"${d.name.replace(/"/g, '""')}",${d.value},${d.pct}%\n`; });
+                    const a = Object.assign(document.createElement('a'), {
+                        href: URL.createObjectURL(new Blob([csv], { type: 'text/csv' })),
+                        download: `Repair_Distribution_${new Date().toISOString().split('T')[0]}.csv`
+                    });
+                    a.click();
+                };
+            }
+
+            init();
+        })();
+    </script>
+</body>
+
+</html>

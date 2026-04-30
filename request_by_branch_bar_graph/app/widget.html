@@ -1,0 +1,426 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <script src="https://js.zohostatic.com/creator/widgets/version/1.0/widgetsdk-min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/apexcharts"></script>
+</head>
+
+<body>
+<div id="chart-widget">
+    <div class="chart-container">
+
+        <!-- Header -->
+        <div class="chart-header">
+            <div class="header-left">
+                <h2>Repair Requests by Branch</h2>
+                <p id="subtitle">Loading...</p>
+            </div>
+            <div class="header-right">
+                <div class="filter-group">
+                    <button class="filter-btn" data-range="today">Today</button>
+                    <button class="filter-btn" data-range="week">Week</button>
+                    <button class="filter-btn" data-range="7days">Last 7 Days</button>
+                    <button class="filter-btn" data-range="30days">Last 30 Days</button>
+                    <button class="filter-btn" data-range="month">Month</button>
+                    <button class="filter-btn" data-range="year">Year</button>
+                    <button class="filter-btn active" data-range="all">All</button>
+                </div>
+                <button id="exportBtn">
+                  ↓ Export CSV
+                </button>
+            </div>
+        </div>
+
+        <!-- Loading -->
+        <div id="loading">⏳ Loading data...</div>
+
+        <!-- Error -->
+        <div id="error" style="display:none;"></div>
+
+        <!-- Chart -->
+        <div id="chart-content" style="display:none;">
+            <div id="no-data" style="display:none;">No records found for selected period.</div>
+            <div id="chart"></div>
+        </div>
+
+    </div>
+</div>
+
+<style>
+html, body {
+    margin: 0;
+    height: 100%;
+    overflow: hidden;
+    font-family: 'Segoe UI', sans-serif;
+}
+
+#chart-widget {
+    height: 100%;
+    box-sizing: border-box;
+}
+
+.chart-container {
+    padding: 20px;
+    height: 100%;
+    box-sizing: border-box;
+    background: #fff;
+    border-radius: 14px;
+    box-shadow: 0 2px 12px rgba(0,0,0,0.08);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+
+#chart-content {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+}
+
+/* Header */
+.chart-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 20px;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+.header-left {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.header-left h2 {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 700;
+    color: #111827;
+}
+
+#subtitle {
+    margin: 0;
+    font-size: 12px;
+    color: #6b7280;
+}
+
+/* Right block */
+.header-right {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: nowrap;
+}
+
+/* Filter pill group */
+.filter-group {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    background: #f3f4f6;
+    border-radius: 8px;
+    padding: 3px;
+}
+
+.filter-btn {
+    background: transparent;
+    color: #374151;
+    border: none;
+    padding: 5px 13px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 13px;
+    font-weight: 500;
+    transition: background 0.15s, color 0.15s;
+    white-space: nowrap;
+}
+
+.filter-btn:hover:not(.active) {
+    background: #e5e7eb;
+}
+
+.filter-btn.active {
+    background: white;
+    color: black;
+    box-shadow: 0 1px 4px rgba(30,58,138,0.25);
+}
+
+/* Export button */
+#exportBtn {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 6px 14px;
+            border-radius: 7px;
+            font-size: 12px;
+            color: white;
+            font-weight: 600;
+            background-color: #1a56db;
+            font-family: inherit;
+            cursor: pointer;
+            border: 1px solid transparent;
+            transition: all 0.18s;
+            white-space: nowrap;
+}
+
+#exportBtn:hover {
+     background: #1446bc;
+            transform: translateY(-1px);
+            box-shadow: 0 4px 14px rgba(26, 86, 219, 0.28);
+}
+
+/* States */
+#loading {
+    text-align: center;
+    padding: 40px;
+    color: #777;
+}
+
+#error {
+    color: red;
+    padding: 20px;
+    text-align: center;
+}
+
+#no-data {
+    text-align: center;
+    padding: 40px;
+    color: #999;
+    font-size: 15px;
+}
+
+#chart {
+    width: 100%;
+    flex: 1;
+    min-height: 0;
+}
+</style>
+
+<script>
+(function () {
+
+    let allRecords = [];
+    let currentRange = 'all';
+    let chartInstance = null;
+
+    const RANGE_LABELS = {
+        today:  'Today',
+        week:   'This Week',
+        '7days':'Last 7 Days',
+        month:  'This Month',
+        '30days':'Last 30 Days',
+        year:   'This Year',
+        all:    'All Time'
+    };
+
+    async function init() {
+        try {
+            await ZOHO.CREATOR.init();
+            allRecords = await fetchData();
+            setupFilters();
+            setupExport();
+            renderForRange('all');
+        } catch (e) {
+            showError(e.message);
+        }
+    }
+
+    // Fetch all records (paginated)
+    async function fetchData() {
+        let all = [];
+        let page = 1;
+        const pageSize = 200;
+
+        while (true) {
+            const res = await ZOHO.CREATOR.API.getAllRecords({
+                appName: 'item-repairr',
+                reportName: 'All_Item_Repair_Requests',
+                page: page,
+                pageSize: pageSize
+            });
+
+            if (!res || !res.data || res.data.length === 0) break;
+            all = all.concat(res.data);
+            if (res.data.length < pageSize) break;
+            page++;
+        }
+
+        return all;
+    }
+
+    // Date range filter
+    function filterByRange(records, range) {
+        if (range === 'all') return records;
+
+        const now = new Date();
+
+        const cutoffs = {
+            today:  () => { const d = new Date(now); d.setHours(0,0,0,0); return d; },
+            week:   () => { const d = new Date(now); d.setDate(d.getDate() - d.getDay()); d.setHours(0,0,0,0); return d; },
+            '7days':() => { const d = new Date(now); d.setDate(d.getDate() - 7); d.setHours(0,0,0,0); return d; },
+            month:  () => { const d = new Date(now); d.setDate(1); d.setHours(0,0,0,0); return d; },
+            '30days':()=> { const d = new Date(now); d.setDate(d.getDate() - 30); d.setHours(0,0,0,0); return d; },
+            year:   () => { const d = new Date(now); d.setMonth(0,1); d.setHours(0,0,0,0); return d; }
+        };
+
+        const cutoff = cutoffs[range] ? cutoffs[range]() : null;
+        if (!cutoff) return records;
+
+        return records.filter(r => {
+            if (!r.Request_Date) return false;
+            const d = new Date(r.Request_Date);
+            return !isNaN(d) && d >= cutoff;
+        });
+    }
+
+    // Group by Branch
+    function processData(records) {
+        const map = {};
+        records.forEach(r => {
+            if (r.Branch && r.Branch.display_value) {
+                const branch = r.Branch.display_value;
+                map[branch] = (map[branch] || 0) + 1;
+            }
+        });
+
+        const sorted = Object.entries(map).sort((a, b) => b[1] - a[1]);
+        return {
+            labels: sorted.map(e => e[0]),
+            values: sorted.map(e => e[1])
+        };
+    }
+
+    // Subtitle
+    function updateSubtitle(filtered, processed, range) {
+        const totalReq    = filtered.length;
+        const totalBranch = processed.labels.length;
+        const label       = RANGE_LABELS[range];
+        document.getElementById('subtitle').textContent =
+            `${totalReq} ${totalReq === 1 ? 'request' : 'requests'} · ${totalBranch} ${totalBranch === 1 ? 'branch' : 'branches'} · ${label}`;
+    }
+
+    // Render for selected range
+    function renderForRange(range) {
+        currentRange = range;
+        const filtered  = filterByRange(allRecords, range);
+        const processed = processData(filtered);
+
+        document.getElementById('loading').style.display = 'none';
+        document.getElementById('chart-content').style.display = 'block';
+
+        updateSubtitle(filtered, processed, range);
+
+        if (processed.values.length === 0) {
+            document.getElementById('no-data').style.display = 'block';
+            document.getElementById('chart').innerHTML = '';
+            if (chartInstance) { chartInstance.destroy(); chartInstance = null; }
+            return;
+        }
+
+        document.getElementById('no-data').style.display = 'none';
+        renderChart(processed);
+    }
+
+    // ApexCharts
+    function renderChart(data) {
+        if (chartInstance) { chartInstance.destroy(); chartInstance = null; }
+
+        const maxVal = Math.max(...data.values);
+        const colors = data.values.map(v => v === maxVal ? '#f59e0b' : '#e6d3c5');
+
+        const options = {
+            chart: { type: 'bar', height: '100%', toolbar: { show: false } },
+            series: [{ name: 'Requests', data: data.values }],
+            xaxis: { categories: data.labels },
+            plotOptions: {
+                bar: { borderRadius: 10, columnWidth: '50%', distributed: true }
+            },
+            colors: colors,
+            legend: { show: false },
+            fill: {
+                type: 'gradient',
+                gradient: { shade: 'light', type: 'vertical', opacityFrom: 1, opacityTo: 0.7 }
+            },
+            tooltip: {
+                theme: 'dark',
+                y: { formatter: val => val + ' Requests' }
+            }
+        };
+
+        chartInstance = new ApexCharts(document.querySelector('#chart'), options);
+        chartInstance.render();
+    }
+
+    // Filter buttons
+    function setupFilters() {
+        document.querySelectorAll('.filter-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+                renderForRange(btn.dataset.range);
+            });
+        });
+    }
+
+    // CSV Export
+    function setupExport() {
+        document.getElementById('exportBtn').addEventListener('click', () => {
+            const filtered  = filterByRange(allRecords, currentRange);
+            const processed = processData(filtered);
+            exportCSV(processed, currentRange);
+        });
+    }
+
+    function exportCSV(data, range) {
+        const label    = RANGE_LABELS[range] || 'All Time';
+        const now      = new Date();
+        const exported = now.toLocaleString('en-IN', {
+            day: '2-digit', month: 'numeric', year: 'numeric',
+            hour: 'numeric', minute: '2-digit', second: '2-digit', hour12: true
+        });
+
+        const total = data.values.reduce((s, v) => s + v, 0);
+
+        let csv  = `Repair Requests by Branch \u2014 ${label}\n`;
+        csv     += `Exported: ${exported}\n\n`;
+        csv     += `Rank,Branch,Count,Percentage\n`;
+
+        data.labels.forEach((lbl, i) => {
+            const pct = total > 0 ? ((data.values[i] / total) * 100).toFixed(1) + '%' : '0.0%';
+            csv += `${i + 1},"${lbl}",${data.values[i]},${pct}\n`;
+        });
+
+        const dateStr  = now.toISOString().slice(0, 10);
+        const fileName = `Branch_Requests_${range}_${dateStr}.csv`;
+
+        const blob = new Blob([csv], { type: 'text/csv' });
+        const url  = URL.createObjectURL(blob);
+        const a    = document.createElement('a');
+        a.href = url; a.download = fileName;
+        document.body.appendChild(a);
+        a.click();
+        URL.revokeObjectURL(url);
+        document.body.removeChild(a);
+    }
+
+    function showError(msg) {
+        document.getElementById('loading').style.display = 'none';
+        const err = document.getElementById('error');
+        err.innerText = msg;
+        err.style.display = 'block';
+    }
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', init);
+    } else {
+        init();
+    }
+
+})();
+</script>
+</body>
+</html>

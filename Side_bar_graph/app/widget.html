@@ -1,0 +1,535 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8"/>
+<title>Repair Requests by Reason</title>
+<script src="https://js.zohostatic.com/creator/widgets/version/1.0/widgetsdk-min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/echarts/5.4.3/echarts.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+html, body {
+    width: 100%; height: 100%;
+    overflow: hidden;
+    background: #fff;
+    font-family: 'DM Sans', sans-serif;
+}
+
+.widget {
+    width: 100%; height: 100%;
+    display: flex; flex-direction: column;
+    background: #fff;
+    padding: 10px 14px 6px; /* ↓ reduced overall padding */
+}
+
+/* ── HEADER ── */
+.header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-shrink: 0;
+    margin-bottom: 6px; /* ↓ tighter */
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.title-block { display: flex; flex-direction: column; gap: 1px; }
+.title    { font-size: 13px; font-weight: 700; color: #1e293b; letter-spacing: -0.3px; }
+.subtitle { font-size: 10px; color: #94a3b8; font-weight: 500; }
+
+.header-right { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+
+/* ── FILTER TABS ── */
+.filter-tabs {
+    display: flex;
+    background: #f1f5f9;
+    border-radius: 7px;
+    padding: 2px; gap: 1px;
+}
+.ftab {
+    padding: 3px 10px;
+    border-radius: 5px;
+    font-size: 10px; font-weight: 600; font-family: inherit;
+    cursor: pointer; border: none;
+    background: transparent; color: #64748b;
+    transition: all 0.15s; white-space: nowrap;
+}
+.ftab:hover  { color: #1e293b; background: rgba(255,255,255,0.7); }
+.ftab.active { background: #fff; color: #1e293b; box-shadow: 0 1px 4px rgba(0,0,0,0.10); }
+
+/* ── EXPORT ── */
+.export-btn {
+     display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 6px 14px;
+            border-radius: 7px;
+            font-size: 12px;
+            color: white;
+            font-weight: 600;
+            background-color: #1a56db;
+            font-family: inherit;
+            cursor: pointer;
+            border: 1px solid transparent;
+            transition: all 0.18s;
+            white-space: nowrap;
+}
+.export-btn:hover    {   background: #1446bc;
+            transform: translateY(-1px);
+            box-shadow: 0 4px 14px rgba(26, 86, 219, 0.28);}
+.export-btn:active   { transform: scale(0.96); }
+.export-btn:disabled { opacity: 0.45; cursor: not-allowed; transform: none; }
+
+/* ── CHART ── */
+#chartWrap {
+    flex: 1; min-height: 0;
+    position: relative;
+    border-radius: 10px;
+    border: 1.5px solid #edf0f7;
+    background: #fff;
+    overflow: hidden;
+}
+#chart { width: 100%; height: 100%; }
+
+/* ── OVERLAY ── */
+.overlay {
+    position: absolute; inset: 0;
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    gap: 10px; z-index: 10;
+    background: #fff;
+    font-size: 12px; color: #94a3b8; font-weight: 500;
+    border-radius: 10px;
+}
+.spinner {
+    width: 22px; height: 22px;
+    border: 2.5px solid #e2e8f0;
+    border-top-color: #6b8ef5;
+    border-radius: 50%; animation: spin 0.75s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* ── TOAST ── */
+.toast {
+    position: fixed; bottom: 14px; right: 14px;
+    background: #0f172a; color: #fff;
+    font-size: 11px; font-weight: 500; font-family: inherit;
+    padding: 8px 13px; border-radius: 7px;
+    display: flex; align-items: center; gap: 5px;
+    box-shadow: 0 6px 20px rgba(0,0,0,0.18);
+    transform: translateY(60px); opacity: 0;
+    transition: transform 0.3s cubic-bezier(0.22,1,0.36,1), opacity 0.25s;
+    z-index: 999; pointer-events: none;
+}
+.toast.show { transform: translateY(0); opacity: 1; }
+</style>
+</head>
+<body>
+
+<div class="widget">
+
+    <!-- HEADER -->
+    <div class="header">
+        <div class="title-block">
+            <div class="title">Repair Requests by Reason</div>
+            <div class="subtitle" id="subtitle">Loading…</div>
+        </div>
+        <div class="header-right">
+            <div class="filter-tabs" id="filterTabs">
+                <button class="ftab" data-f="today">Today</button>
+                <button class="ftab" data-f="week">Week</button>
+                <button class="ftab" data-f="month">Month</button>
+                <button class="ftab" data-f="year">Year</button>
+                <button class="ftab active" data-f="all">All</button>
+            </div>
+            <button class="export-btn" id="exportBtn" disabled>↓ Export CSV</button>
+        </div>
+    </div>
+
+    <!-- CHART -->
+    <div id="chartWrap">
+        <div class="overlay" id="overlay">
+            <div class="spinner"></div>
+            <span>Fetching data…</span>
+        </div>
+        <div id="chart"></div>
+    </div>
+
+</div>
+
+<div class="toast" id="toast"><span>✓</span><span id="toastMsg"></span></div>
+
+<script>
+(function () {
+
+    /* ══ CONFIG ══ */
+    const APP    = 'item-repairr';
+    const REPORT = 'All_Item_Repair_Requests';
+    const BAR_COLOR = '#7b9ef5';
+
+    /* ══ STATE ══ */
+    const $  = id => document.getElementById(id);
+    let allRecords   = [];
+    let allReasons   = [];
+    let activeFilter = 'all';
+    let chart        = null;
+    let currentData  = [];
+
+    /* ══ BOOT ══ */
+    async function init() {
+        try {
+            await ZOHO.CREATOR.init();
+            allRecords = await fetchAll();
+
+            const masterMap = {};
+            allRecords.forEach(r => {
+                const k = r.Reason?.display_value?.trim() || 'Unknown';
+                masterMap[k] = (masterMap[k] || 0) + 1;
+            });
+            allReasons = Object.entries(masterMap)
+                .sort((a, b) => b[1] - a[1])
+                .map(([name]) => name);
+
+            chart = echarts.init($('chart'));
+            window.addEventListener('resize', () => chart?.resize());
+
+            setupFilters();
+            $('overlay').style.display = 'none';
+            applyFilter('all');
+            $('exportBtn').disabled = false;
+
+        } catch (e) {
+            showError(e.message || 'Failed to load');
+        }
+    }
+
+    /* ══ FETCH ══ */
+    async function fetchAll() {
+        let all = [];
+        let page = 1;
+        const pageSize = 200;
+        //const res = await ZOHO.CREATOR.API.getAllRecords({ appName: APP, reportName: REPORT });
+        //if (!res || !res.data) throw new Error('No data returned');
+        //return res.data;
+         while (true) {
+              const res = await ZOHO.CREATOR.API.getAllRecords({
+                  appName: APP,
+                  reportName: REPORT,
+                  page: page,
+                  pageSize: pageSize
+              });
+
+              if (!res || !res.data || res.data.length === 0) break;
+
+              all = all.concat(res.data);
+
+              // If fewer than 200 returned, we've hit the last page
+              if (res.data.length < pageSize) break;
+
+              page++;
+          }
+
+      return all;
+    }
+
+    /* ══ DATE PARSER — handles Zoho Creator formats robustly ══
+     *
+     *  Zoho Creator commonly returns dates in these formats:
+     *    "DD-MMM-YYYY"              e.g. "01-Apr-2026"
+     *    "DD-MMM-YYYY HH:MM:SS"    e.g. "01-Apr-2026 11:17:00"
+     *    "YYYY-MM-DD"              e.g. "2026-04-01"
+     *    "MM/DD/YYYY HH:MM:SS"     e.g. "04/01/2026 11:17:00"
+     *    ISO 8601 strings          e.g. "2026-04-01T11:17:00+05:30"
+     *
+     *  The native `new Date("01-Apr-2026")` fails in many browsers,
+     *  so we normalise the string before parsing.
+     */
+    const MONTH_MAP = {
+        jan:0,feb:1,mar:2,apr:3,may:4,jun:5,
+        jul:6,aug:7,sep:8,oct:9,nov:10,dec:11
+    };
+
+    function parseZohoDate(raw) {
+        if (!raw) return null;
+        raw = String(raw).trim();
+
+        /* 1. Already ISO / YYYY-MM-DD* — native parse is reliable */
+        if (/^\d{4}-\d{2}-\d{2}/.test(raw)) {
+            const d = new Date(raw);
+            return isNaN(d) ? null : d;
+        }
+
+        /* 2. DD-MMM-YYYY [HH:MM:SS] — most common Zoho format */
+        const zohoFmt = /^(\d{1,2})-([A-Za-z]{3})-(\d{4})(?:\s+(\d{1,2}):(\d{2})(?::(\d{2}))?)?$/;
+        const m = raw.match(zohoFmt);
+        if (m) {
+            const mo = MONTH_MAP[m[2].toLowerCase()];
+            if (mo === undefined) return null;
+            return new Date(
+                +m[3], mo, +m[1],
+                m[4] ? +m[4] : 0,
+                m[5] ? +m[5] : 0,
+                m[6] ? +m[6] : 0
+            );
+        }
+
+        /* 3. MM/DD/YYYY [HH:MM:SS] */
+        const usFmt = /^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:\s+(\d{1,2}):(\d{2})(?::(\d{2}))?)?$/;
+        const u = raw.match(usFmt);
+        if (u) {
+            return new Date(+u[3], +u[1]-1, +u[2], u[4]?+u[4]:0, u[5]?+u[5]:0, u[6]?+u[6]:0);
+        }
+
+        /* 4. Last resort — native */
+        const d = new Date(raw);
+        return isNaN(d) ? null : d;
+    }
+
+    function parseRecordDate(r) {
+        /* Try the most likely field names used in Zoho Creator repair apps */
+        const candidates = [
+            r.Request_Date,
+            r.Date_of_Request,
+            r.Added_Time,
+            r.Created_Time,
+            r.Date,
+            r.Submission_Date,
+        ];
+        for (const raw of candidates) {
+            if (raw) {
+                const d = parseZohoDate(raw);
+                if (d) return d;
+            }
+        }
+        return null;
+    }
+
+    /* ══ FILTER ══ */
+    function getDateBound(filter) {
+        const now   = new Date();
+        const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+        if (filter === 'today') return today;
+        if (filter === 'week')  { const d = new Date(today); d.setDate(d.getDate() - 7); return d; }
+        if (filter === 'month') return new Date(now.getFullYear(), now.getMonth(), 1);
+        if (filter === 'year')  return new Date(now.getFullYear(), 0, 1);
+        return null;
+    }
+
+    function filterRecords(filter) {
+        if (filter === 'all') return allRecords;
+        const bound = getDateBound(filter);
+        return allRecords.filter(r => {
+            const d = parseRecordDate(r);
+            return d !== null && d >= bound;
+        });
+    }
+
+    function processData(records) {
+        const countMap = {};
+        records.forEach(r => {
+            const k = r.Reason?.display_value?.trim() || 'Unknown';
+            countMap[k] = (countMap[k] || 0) + 1;
+        });
+        const total = records.length || 1;
+
+        return allReasons.map(name => ({
+            name,
+            value: countMap[name] || 0,
+            pct:   (((countMap[name] || 0) / total) * 100).toFixed(1)
+        }));
+    }
+
+    function applyFilter(filter) {
+        activeFilter = filter;
+        const filtered = filterRecords(filter);
+        currentData   = processData(filtered);
+
+        const nonZero = currentData.filter(d => d.value > 0).length;
+        const label   = { all:'All Time', year:'This Year', month:'This Month', week:'This Week', today:'Today' }[filter];
+        $('subtitle').textContent =
+            `${filtered.length} request${filtered.length !== 1 ? 's' : ''} · ${nonZero} reason${nonZero !== 1 ? 's' : ''} · ${label}`;
+
+        renderChart(currentData);
+    }
+
+    /* ══ RENDER ══ */
+    function renderChart(data) {
+        const reversed = [...data].reverse();
+        const names    = reversed.map(d => d.name);
+        const values   = reversed.map(d => d.value);
+        const maxVal   = Math.max(...values, 1);
+
+        const maxLabelLen = Math.max(...names.map(n => n.length), 8);
+        const leftMargin  = Math.min(maxLabelLen * 7 + 16, 150);
+
+        chart.setOption({
+            animation:         true,
+            animationDuration: 600,
+            animationEasing:   'cubicOut',
+
+            backgroundColor: '#ffffff',
+
+            legend: {
+                show:      true,
+                top:       6,
+                left:      'center',
+                icon:      'rect',
+                itemWidth:  12,
+                itemHeight: 8,
+                borderRadius: 2,
+                textStyle: { fontSize: 10, color: '#64748b', fontFamily: 'DM Sans, sans-serif', fontWeight: '600' },
+                data: [{ name: 'Total Records', itemStyle: { color: BAR_COLOR } }]
+            },
+
+            grid: {
+                top:    28,        /* ↓ tighter top */
+                bottom: 28,        /* ↓ tighter bottom */
+                left:   leftMargin,
+                right:  55,
+                containLabel: false,
+            },
+
+            tooltip: {
+                trigger:   'axis',
+                axisPointer: { type: 'shadow', shadowStyle: { color: 'rgba(107,142,245,0.06)' } },
+                backgroundColor: '#0f172a',
+                borderColor:     '#0f172a',
+                borderRadius:    9,
+                padding:         [9, 13],
+                textStyle:       { color: '#fff', fontFamily: 'DM Sans, sans-serif', fontSize: 11 },
+                formatter: params => {
+                    const p   = params[0];
+                    const d   = data.find(x => x.name === p.name);
+                    const pct = d ? d.pct : '0.0';
+                    return `
+                        <div style="font-weight:600;margin-bottom:3px;color:#94a3b8;font-size:10px">${p.name}</div>
+                        <div style="font-size:18px;font-weight:800;line-height:1">${p.value}</div>
+                        <div style="font-size:10px;color:#64748b;margin-top:2px">${pct}% of total</div>`;
+                },
+                extraCssText: 'box-shadow:0 8px 24px rgba(0,0,0,0.18);'
+            },
+
+            xAxis: {
+                type: 'value',
+                min:  0,
+                max:  maxVal,
+                interval: Math.ceil(maxVal / 6) || 1,
+                axisLabel: {
+                    fontSize: 10, color: '#94a3b8',
+                    fontFamily: 'DM Sans, sans-serif', fontWeight: '500',
+                    formatter: v => Number.isInteger(v) ? v : ''
+                },
+                axisTick:  { show: false },
+                axisLine:  { show: false },
+                splitLine: {
+                    show:      true,
+                    lineStyle: { color: '#edf0f7', width: 1, type: 'solid' }
+                },
+            },
+
+            yAxis: {
+                type:        'category',
+                data:        names,
+                axisLabel: {
+                    fontSize:   11,
+                    color:      '#475569',
+                    fontFamily: 'DM Sans, sans-serif',
+                    fontWeight: '500',
+                    align:      'right',
+                    margin:     10,
+                    formatter:  v => v.length > 18 ? v.slice(0, 17) + '…' : v
+                },
+                axisTick:   { show: false },
+                axisLine:   { show: false },
+                splitLine:  { show: false },
+            },
+
+            series: [{
+                name:      'Total Records',
+                type:      'bar',
+                data:      values,
+                barMaxWidth:  18,   /* ↓ narrower bars */
+                barCategoryGap: '55%', /* ↑ more gap between bars = thinner appearance */
+                itemStyle: {
+                    color:        BAR_COLOR,
+                    borderRadius: [0, 3, 3, 0],
+                },
+                emphasis: {
+                    itemStyle: {
+                        color: '#5b7ef0',
+                        shadowBlur:  6,
+                        shadowColor: 'rgba(107,142,245,0.35)'
+                    }
+                },
+                label: {
+                    show:      true,
+                    position:  'right',
+                    formatter: p => p.value === 0 ? '' : `{val|${p.value}}`,
+                    rich: {
+                        val: {
+                            fontSize:        10,
+                            fontWeight:      '700',
+                            fontFamily:      'DM Sans, sans-serif',
+                            color:           '#475569',
+                            backgroundColor: '#f0f4ff',
+                            borderColor:     '#d4ddfc',
+                            borderWidth:     1,
+                            borderRadius:    3,
+                            padding:         [2, 5],
+                        }
+                    }
+                },
+                barMinHeight: 1,
+            }]
+        }, true);
+    }
+
+    /* ══ FILTER TABS ══ */
+    function setupFilters() {
+        $('filterTabs').querySelectorAll('.ftab').forEach(btn => {
+            btn.addEventListener('click', () => {
+                $('filterTabs').querySelectorAll('.ftab')
+                    .forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+                applyFilter(btn.dataset.f);
+            });
+        });
+    }
+
+    /* ══ CSV EXPORT ══ */
+    $('exportBtn').onclick = () => {
+        if (!currentData.length) return;
+        const label = { all:'All Time', year:'This Year', month:'This Month', week:'This Week', today:'Today' }[activeFilter];
+        let csv  = `Repair Requests by Reason — ${label}\n`;
+        csv     += `Exported: ${new Date().toLocaleString('en-IN')}\n\n`;
+        csv     += 'Rank,Reason,Count,Percentage\n';
+        currentData.forEach((d, i) => {
+            csv += `${i+1},"${d.name.replace(/"/g,'""')}",${d.value},${d.pct}%\n`;
+        });
+        Object.assign(document.createElement('a'), {
+            href:     URL.createObjectURL(new Blob([csv], { type: 'text/csv' })),
+            download: `Repair_By_Reason_${activeFilter}_${new Date().toISOString().split('T')[0]}.csv`
+        }).click();
+        showToast('CSV exported!');
+    };
+
+    /* ══ HELPERS ══ */
+    function showError(msg) {
+        const o = $('overlay');
+        o.style.display = 'flex';
+        o.innerHTML = `<span style="color:#ef4444;font-weight:600;font-size:12px">⚠ ${msg}</span>`;
+    }
+    function showToast(msg) {
+        const el = $('toast');
+        $('toastMsg').textContent = msg;
+        el.classList.add('show');
+        setTimeout(() => el.classList.remove('show'), 3000);
+    }
+
+    init();
+})();
+</script>
+</body>
+</html>

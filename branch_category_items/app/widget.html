@@ -1,0 +1,886 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Items by Branch</title>
+  <script src="https://js.zohostatic.com/creator/widgets/version/1.0/widgetsdk-min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --border:       #e4e7ed;
+      --text-dark:    #1a1d23;
+      --text-mid:     #4b5468;
+      --text-light:   #8c95a8;
+      --blue:         #1a56db;
+      --blue-light:   #c7d7f8;
+      --blue-hover:   #1446bc;
+      --row-hover:    #f5f7ff;
+    }
+
+    html, body {
+      margin: 0; padding: 0;
+      width: 100%; height: 100%;
+      overflow: hidden;
+      background: #fff;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      color: var(--text-dark);
+    }
+
+    .card {
+      width: 100%; height: 100%;
+      background: #fff;
+      display: flex;
+      flex-direction: column;
+      padding: 20px 22px 14px;
+      overflow: hidden;
+    }
+
+    /* ── HEADER ── */
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-shrink: 0;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    .title {
+      font-size: 17px;
+      font-weight: 700;
+      color: var(--text-dark);
+      letter-spacing: -0.3px;
+    }
+
+    .header-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    /* ── CUSTOM MULTI-SELECT ── */
+    .ms-wrap {
+      position: relative;
+    }
+
+    /* Trigger button */
+    .ms-trigger {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background: #f8f9fc;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 6px 10px 6px 12px;
+      font-size: 12.5px;
+      font-weight: 500;
+      font-family: inherit;
+      color: var(--text-dark);
+      cursor: pointer;
+      outline: none;
+      min-width: 170px;
+      user-select: none;
+      transition: border-color 0.15s;
+    }
+    .ms-trigger:focus,
+    .ms-trigger.open { border-color: var(--blue); }
+
+    .ms-trigger-label { flex: 1; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+    .ms-trigger-right {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      flex-shrink: 0;
+    }
+
+    /* badge showing count */
+    .ms-count {
+      display: none;
+      background: var(--blue);
+      color: #fff;
+      font-size: 10.5px;
+      font-weight: 700;
+      border-radius: 99px;
+      padding: 1px 6px;
+      line-height: 1.5;
+    }
+    .ms-count.visible { display: inline-block; }
+
+    .ms-arrow {
+      font-size: 10px;
+      color: var(--text-light);
+      transition: transform 0.2s;
+    }
+    .ms-trigger.open .ms-arrow { transform: rotate(180deg); }
+
+    /* Dropdown panel */
+    .ms-panel {
+      display: none;
+      position: absolute;
+      top: calc(100% + 4px);
+      left: 0;
+      min-width: 220px;
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.11);
+      z-index: 999;
+      overflow: hidden;
+      flex-direction: column;
+    }
+    .ms-panel.open { display: flex; }
+
+    /* Search box */
+    .ms-search-wrap {
+      padding: 8px 10px;
+      border-bottom: 1px solid var(--border);
+    }
+    .ms-search {
+      width: 100%;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 5px 10px;
+      font-size: 12.5px;
+      font-family: inherit;
+      outline: none;
+      background: #f8f9fc;
+      color: var(--text-dark);
+    }
+    .ms-search:focus { border-color: var(--blue); background: #fff; }
+
+    /* Actions row */
+    .ms-actions {
+      display: flex;
+      justify-content: space-between;
+      padding: 5px 10px;
+      border-bottom: 1px solid var(--border);
+    }
+    .ms-action-btn {
+      background: none;
+      border: none;
+      font-size: 11.5px;
+      font-weight: 600;
+      font-family: inherit;
+      color: var(--blue);
+      cursor: pointer;
+      padding: 2px 0;
+    }
+    .ms-action-btn:hover { text-decoration: underline; }
+
+    /* Options list */
+    .ms-options {
+      max-height: 200px;
+      overflow-y: auto;
+      padding: 4px 0;
+    }
+    .ms-options::-webkit-scrollbar       { width: 4px; }
+    .ms-options::-webkit-scrollbar-track { background: transparent; }
+    .ms-options::-webkit-scrollbar-thumb { background: #d1d5db; border-radius: 99px; }
+
+    .ms-option {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      padding: 7px 12px;
+      cursor: pointer;
+      font-size: 12.5px;
+      font-weight: 500;
+      color: var(--text-dark);
+      transition: background 0.12s;
+      user-select: none;
+    }
+    .ms-option:hover { background: var(--row-hover); }
+    .ms-option.hidden { display: none; }
+
+    .ms-option input[type="checkbox"] {
+      accent-color: var(--blue);
+      width: 13px;
+      height: 13px;
+      flex-shrink: 0;
+      cursor: pointer;
+    }
+
+    .ms-empty {
+      padding: 12px;
+      text-align: center;
+      font-size: 12px;
+      color: var(--text-light);
+      display: none;
+    }
+
+    /* ── EXPORT BUTTON ── */
+    .btn-export {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 14px;
+      border-radius: 7px;
+      font-size: 12px;
+      font-weight: 600;
+      font-family: inherit;
+      cursor: pointer;
+      border: 1px solid transparent;
+      white-space: nowrap;
+      background: var(--blue);
+      color: #fff;
+      transition: all 0.18s;
+    }
+    .btn-export:hover:not(:disabled) {
+      background: var(--blue-hover);
+      transform: translateY(-1px);
+      box-shadow: 0 4px 14px rgba(26,86,219,0.28);
+    }
+    .btn-export:active  { transform: scale(0.96); }
+    .btn-export:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    /* ── STATES ── */
+    .state {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      color: var(--text-light);
+      font-size: 14px;
+    }
+    .state-icon  { font-size: 26px; }
+    .state-error { color: #c0392b; }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .spinning { display: inline-block; animation: spin 0.75s linear infinite; }
+
+    /* ── TABLE AREA ── */
+    #chart { display: none; flex: 1; flex-direction: column; overflow: hidden; min-height: 0; }
+
+    .col-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 0 4px 8px;
+      flex-shrink: 0;
+      border-bottom: 2px solid var(--border);
+      margin-bottom: 2px;
+    }
+    .col-label {
+      font-size: 11.5px;
+      font-weight: 700;
+      color: var(--text-light);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    .rows {
+      flex: 1;
+      overflow-y: auto;
+      min-height: 0;
+    }
+    .rows::-webkit-scrollbar       { width: 5px; }
+    .rows::-webkit-scrollbar-track { background: transparent; }
+    .rows::-webkit-scrollbar-thumb { background: #d1d5db; border-radius: 99px; }
+
+    .row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 11px 4px;
+      border-bottom: 1px solid var(--border);
+      opacity: 0;
+      transform: translateY(6px);
+      animation: rowIn 0.35s ease forwards;
+      transition: background 0.15s;
+    }
+    .row:last-child { border-bottom: none; }
+    .row:hover { background: var(--row-hover); border-radius: 8px; }
+
+    @keyframes rowIn { to { opacity: 1; transform: translateY(0); } }
+
+    .row-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .rank {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text-light);
+      font-variant-numeric: tabular-nums;
+      width: 18px;
+      flex-shrink: 0;
+      text-align: right;
+    }
+
+    .branch-name {
+      font-size: 13.5px;
+      font-weight: 500;
+      color: var(--text-dark);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .row-right {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-shrink: 0;
+      margin-left: 12px;
+    }
+
+    .bar-track {
+      width: 120px;
+      height: 7px;
+      background: var(--blue-light);
+      border-radius: 99px;
+      overflow: hidden;
+      flex-shrink: 0;
+    }
+
+    .bar-fill {
+      height: 100%;
+      width: 0%;
+      border-radius: 99px;
+      background: var(--blue);
+      transition: width 0.85s cubic-bezier(0.22, 1, 0.36, 1);
+      position: relative;
+      overflow: hidden;
+    }
+    .bar-fill::after {
+      content: '';
+      position: absolute;
+      top: 0; left: -80%;
+      width: 60%; height: 100%;
+      background: linear-gradient(90deg, transparent, rgba(255,255,255,0.55), transparent);
+      animation: shimmer 1.8s ease infinite;
+    }
+    @keyframes shimmer { 0% { left: -80%; } 100% { left: 140%; } }
+
+    .count {
+      font-size: 13.5px;
+      font-weight: 700;
+      color: var(--blue);
+      width: 28px;
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* ── FOOTER ── */
+    .footer {
+      flex-shrink: 0;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 12px;
+      padding-top: 12px;
+      border-top: 1px solid var(--border);
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .footer-left { font-size: 11.5px; color: var(--text-light); }
+    .footer-left b { color: var(--text-mid); }
+    .footer-right { font-size: 11px; color: var(--text-light); }
+
+    /* ── TOAST ── */
+    .toast {
+      position: fixed;
+      bottom: 18px; right: 18px;
+      background: #1a1d23;
+      color: #fff;
+      font-size: 12.5px;
+      font-weight: 500;
+      font-family: inherit;
+      padding: 10px 16px;
+      border-radius: 9px;
+      box-shadow: 0 6px 20px rgba(0,0,0,0.22);
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      transform: translateY(60px);
+      opacity: 0;
+      transition: transform 0.3s cubic-bezier(0.22,1,0.36,1), opacity 0.25s;
+      z-index: 9999;
+      pointer-events: none;
+    }
+    .toast.show { transform: translateY(0); opacity: 1; }
+
+    @media (max-width: 480px) {
+      .card { padding: 14px 14px 10px; }
+      .bar-track { width: 70px; }
+      .title { font-size: 15px; }
+    }
+  </style>
+</head>
+<body>
+
+<div class="card">
+
+  <!-- HEADER -->
+  <div class="header">
+    <div class="title">Items by Branch</div>
+    <div class="header-right">
+
+      <!-- Custom multi-select dropdown -->
+      <div class="ms-wrap" id="msWrap">
+        <button class="ms-trigger" id="msTrigger" onclick="toggleDropdown()" disabled>
+          <span class="ms-trigger-label" id="msLabel">All Categories</span>
+          <span class="ms-trigger-right">
+            <span class="ms-count" id="msCount"></span>
+            <span class="ms-arrow">▾</span>
+          </span>
+        </button>
+
+        <div class="ms-panel" id="msPanel">
+          <!-- Search -->
+          <div class="ms-search-wrap">
+            <input class="ms-search" id="msSearch" type="text" placeholder="Search categories…" oninput="searchOptions()" autocomplete="off"/>
+          </div>
+          <!-- Select all / Clear -->
+          <div class="ms-actions">
+            <button class="ms-action-btn" onclick="selectAll()">Select all</button>
+            <button class="ms-action-btn" onclick="clearAll()">Clear</button>
+          </div>
+          <!-- Options -->
+          <div class="ms-options" id="msOptions"></div>
+          <div class="ms-empty" id="msEmpty">No matches found</div>
+        </div>
+      </div>
+
+      <button class="btn-export" id="exportBtn" onclick="exportCSV()" disabled>
+        ↓ Export CSV
+      </button>
+    </div>
+  </div>
+
+  <!-- LOADING -->
+  <div class="state" id="stateLoading">
+    <div class="state-icon spinning">⟳</div>
+    <div>Fetching data…</div>
+  </div>
+
+  <!-- ERROR -->
+  <div class="state state-error" id="stateError" style="display:none;">
+    <div class="state-icon">⚠</div>
+    <div id="errorMsg">Something went wrong.</div>
+  </div>
+
+  <!-- CHART -->
+  <div id="chart">
+    <div class="col-header">
+      <span class="col-label">Branch</span>
+      <span class="col-label">Items Assigned</span>
+    </div>
+    <div class="rows" id="rows"></div>
+    <div class="footer">
+      <div class="footer-left">
+        Showing <b id="footerShowing">—</b> branches · <b id="footerItems">—</b> items
+      </div>
+
+    </div>
+  </div>
+
+</div>
+
+<!-- TOAST -->
+<div class="toast" id="toast">
+  <span>✓</span>
+  <span id="toastMsg">Done!</span>
+</div>
+
+<script>
+(function () {
+
+  /* ══════════════════════════════════
+     CONFIG
+  ══════════════════════════════════ */
+  const APP     = 'item-repairr';
+  const REPORTS = {
+    items:      'All_Items',
+    categories: 'Assets_Type',
+  };
+  const FIELD = {
+    branch:   'Branch',
+    category: 'Asset_Type',
+  };
+
+  /* ══════════════════════════════════
+     STATE
+  ══════════════════════════════════ */
+  let allItems         = [];
+  let categories       = [];
+  let selectedCategories = new Set(); // empty = show all
+
+  /* ══════════════════════════════════
+     INIT
+  ══════════════════════════════════ */
+  async function init() {
+    try {
+      await ZOHO.CREATOR.init();
+      await loadAll();
+    } catch (e) {
+      showError('SDK init failed: ' + e.message);
+    }
+  }
+
+  /* ══════════════════════════════════
+     LOAD DATA
+  ══════════════════════════════════ */
+  async function loadAll() {
+    showLoading();
+
+    try {
+      const [items, cats] = await Promise.all([
+        fetchReport(REPORTS.items),
+        fetchReport(REPORTS.categories).catch(() => []),
+      ]);
+
+      allItems = items;
+
+      if (cats.length) {
+        categories = cats
+          .map(r => extractField(r, 'Asset_Type_Name') || '')
+          .filter(Boolean)
+          .sort();
+      } else {
+        const catSet = new Set();
+        items.forEach(r => { const c = extractItemCategory(r); if (c) catSet.add(c); });
+        categories = [...catSet].sort();
+      }
+
+      buildDropdownOptions(categories);
+      renderChart();
+
+    } catch (e) {
+      showError('Failed to load: ' + e.message);
+    }
+  }
+
+  /* ══════════════════════════════════
+     FETCH HELPER (paginated)
+  ══════════════════════════════════ */
+  async function fetchReport(reportName) {
+    let all = [], page = 1;
+    while (true) {
+      const res = await ZOHO.CREATOR.API.getAllRecords({ appName: APP, reportName, page, pageSize: 200 });
+      if (!res || !res.data || res.data.length === 0) break;
+      all = all.concat(res.data);
+      if (res.data.length < 200) break;
+      page++;
+    }
+    return all;
+  }
+
+  /* ══════════════════════════════════
+     FIELD EXTRACTORS
+  ══════════════════════════════════ */
+  function extractField(record, field) {
+    const v = record[field];
+    if (!v) return '';
+    if (typeof v === 'string') return v.trim();
+    if (v.display_value) return v.display_value.trim();
+    return '';
+  }
+
+  function extractItemBranch(record) {
+    return extractField(record, 'Branch') || extractField(record, 'branch_name') || '';
+  }
+
+  function extractItemCategory(record) {
+    return extractField(record, 'Asset_Type') || extractField(record, 'Category') || '';
+  }
+
+  /* ══════════════════════════════════
+     DROPDOWN — BUILD OPTIONS
+  ══════════════════════════════════ */
+  function buildDropdownOptions(cats) {
+    const container = document.getElementById('msOptions');
+    container.innerHTML = '';
+
+    cats.forEach(cat => {
+      const div = document.createElement('div');
+      div.className = 'ms-option';
+      div.dataset.value = cat;
+
+      const cb = document.createElement('input');
+      cb.type = 'checkbox';
+      cb.value = cat;
+      cb.id = 'cb_' + cat.replace(/\s+/g, '_');
+      cb.checked = selectedCategories.has(cat);
+      cb.addEventListener('change', () => {
+        if (cb.checked) selectedCategories.add(cat);
+        else selectedCategories.delete(cat);
+        updateTriggerLabel();
+        renderChart();
+      });
+
+      const label = document.createElement('label');
+      label.For = cb.id;
+      label.textContent = cat;
+      label.style.cssText = 'cursor:pointer;flex:1;';
+
+      div.appendChild(cb);
+      div.appendChild(label);
+
+      div.addEventListener('click', e => {
+        if (e.target !== cb) cb.click();
+      });
+
+      container.appendChild(div);
+    });
+
+    document.getElementById('msTrigger').disabled = false;
+  }
+
+  /* ══════════════════════════════════
+     DROPDOWN — OPEN / CLOSE
+  ══════════════════════════════════ */
+  window.toggleDropdown = function () {
+    const trigger = document.getElementById('msTrigger');
+    const panel   = document.getElementById('msPanel');
+    const isOpen  = panel.classList.contains('open');
+
+    if (isOpen) {
+      closeDropdown();
+    } else {
+      trigger.classList.add('open');
+      panel.classList.add('open');
+      document.getElementById('msSearch').value = '';
+      searchOptions(); // reset filter
+      setTimeout(() => document.getElementById('msSearch').focus(), 50);
+    }
+  };
+
+  function closeDropdown() {
+    document.getElementById('msTrigger').classList.remove('open');
+    document.getElementById('msPanel').classList.remove('open');
+  }
+
+  // Close when clicking outside
+  document.addEventListener('click', e => {
+    if (!document.getElementById('msWrap').contains(e.target)) {
+      closeDropdown();
+    }
+  });
+
+  /* ══════════════════════════════════
+     DROPDOWN — SEARCH
+  ══════════════════════════════════ */
+  window.searchOptions = function () {
+    const q       = document.getElementById('msSearch').value.toLowerCase().trim();
+    const options = document.querySelectorAll('.ms-option');
+    let visible   = 0;
+
+    options.forEach(opt => {
+      const match = opt.dataset.value.toLowerCase().includes(q);
+      opt.classList.toggle('hidden', !match);
+      if (match) visible++;
+    });
+
+    document.getElementById('msEmpty').style.display = visible === 0 ? 'block' : 'none';
+  };
+
+  /* ══════════════════════════════════
+     DROPDOWN — SELECT ALL / CLEAR
+  ══════════════════════════════════ */
+  window.selectAll = function () {
+    document.querySelectorAll('.ms-option:not(.hidden) input[type="checkbox"]').forEach(cb => {
+      cb.checked = true;
+      selectedCategories.add(cb.value);
+    });
+    updateTriggerLabel();
+    renderChart();
+  };
+
+  window.clearAll = function () {
+    document.querySelectorAll('.ms-option input[type="checkbox"]').forEach(cb => {
+      cb.checked = false;
+    });
+    selectedCategories.clear();
+    updateTriggerLabel();
+    renderChart();
+  };
+
+  /* ══════════════════════════════════
+     DROPDOWN — LABEL UPDATE
+  ══════════════════════════════════ */
+  function updateTriggerLabel() {
+    const n       = selectedCategories.size;
+    const label   = document.getElementById('msLabel');
+    const countEl = document.getElementById('msCount');
+
+    if (n === 0) {
+      label.textContent = 'All Categories';
+      countEl.textContent = '';
+      countEl.classList.remove('visible');
+    } else if (n === 1) {
+      label.textContent = [...selectedCategories][0];
+      countEl.classList.remove('visible');
+    } else {
+      label.textContent = 'Categories';
+      countEl.textContent = n;
+      countEl.classList.add('visible');
+    }
+  }
+
+  /* ══════════════════════════════════
+     PROCESS DATA
+  ══════════════════════════════════ */
+  function processData() {
+    const filtered = selectedCategories.size > 0
+      ? allItems.filter(r => selectedCategories.has(extractItemCategory(r)))
+      : allItems;
+
+    const map = {};
+    filtered.forEach(r => {
+      const branch = extractItemBranch(r) || 'Unknown Branch';
+      map[branch] = (map[branch] || 0) + 1;
+    });
+
+    const sorted = Object.entries(map)
+      .map(([branch, count]) => ({ branch, count }))
+      .sort((a, b) => b.count - a.count);
+
+    const total = sorted.reduce((s, d) => s + d.count, 0);
+    return { sorted, total };
+  }
+
+  /* ══════════════════════════════════
+     RENDER
+  ══════════════════════════════════ */
+  function renderChart() {
+    const { sorted, total } = processData();
+    const max    = sorted.length ? sorted[0].count : 1;
+    const rowsEl = document.getElementById('rows');
+    rowsEl.innerHTML = '';
+
+    if (!sorted.length) {
+      rowsEl.innerHTML = `<div style="padding:32px;text-align:center;color:#8c95a8;font-size:13px;">No items found for this filter.</div>`;
+    } else {
+      sorted.forEach(({ branch, count }, i) => {
+        const pct = (count / max) * 100;
+        const row = document.createElement('div');
+        row.className = 'row';
+        row.style.animationDelay = (i * 55) + 'ms';
+        row.innerHTML = `
+          <div class="row-left">
+            <span class="rank">${i + 1}</span>
+            <span class="branch-name" title="${branch}">${branch}</span>
+          </div>
+          <div class="row-right">
+            <div class="bar-track">
+              <div class="bar-fill" data-pct="${pct}"></div>
+            </div>
+            <span class="count">${count}</span>
+          </div>`;
+        rowsEl.appendChild(row);
+      });
+    }
+
+    document.getElementById('footerShowing').textContent = sorted.length;
+    document.getElementById('footerItems').textContent   = total.toLocaleString();
+
+
+    const chartEl = document.getElementById('chart');
+    document.getElementById('stateLoading').style.display = 'none';
+    document.getElementById('stateError').style.display   = 'none';
+    chartEl.style.display       = 'flex';
+    chartEl.style.flex          = '1';
+    chartEl.style.flexDirection = 'column';
+    chartEl.style.overflow      = 'hidden';
+    chartEl.style.minHeight     = '0';
+
+    document.getElementById('exportBtn').disabled = sorted.length === 0;
+
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      document.querySelectorAll('.bar-fill').forEach(b => {
+        b.style.width = b.dataset.pct + '%';
+      });
+    }));
+  }
+
+  /* ══════════════════════════════════
+     CSV EXPORT  (matches sample format)
+  ══════════════════════════════════ */
+  window.exportCSV = function () {
+    const { sorted, total } = processData();
+
+    // Title line — reflect active filter
+    let filterLabel = 'All Categories';
+    if (selectedCategories.size === 1) {
+      filterLabel = [...selectedCategories][0];
+    } else if (selectedCategories.size > 1) {
+      filterLabel = [...selectedCategories].join(', ');
+    }
+
+    const exported = new Date().toLocaleString('en-IN', {
+      day: '2-digit', month: 'numeric', year: 'numeric',
+      hour: 'numeric', minute: '2-digit', second: '2-digit', hour12: true
+    });
+
+    let csv  = `Items by Branch \u2014 ${filterLabel}\n`;
+    csv     += `Exported: ${exported}\n\n`;
+    csv     += `Rank,Branch,Count,Percentage\n`;
+
+    sorted.forEach(({ branch, count }, i) => {
+      const pct = total > 0 ? ((count / total) * 100).toFixed(1) + '%' : '0.0%';
+      csv += `${i + 1},"${branch}",${count},${pct}\n`;
+    });
+
+    const fileName = `Items_By_Branch_${stamp()}.csv`;
+    const a = Object.assign(document.createElement('a'), {
+      href:     URL.createObjectURL(new Blob([csv], { type: 'text/csv' })),
+      download: fileName
+    });
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    showToast('CSV exported successfully!');
+  };
+
+  /* ══════════════════════════════════
+     UI HELPERS
+  ══════════════════════════════════ */
+  function showLoading() {
+    document.getElementById('stateLoading').style.display = 'flex';
+    document.getElementById('stateError').style.display   = 'none';
+    document.getElementById('chart').style.display        = 'none';
+  }
+
+  function showError(msg) {
+    document.getElementById('stateLoading').style.display = 'none';
+    document.getElementById('stateError').style.display   = 'flex';
+    document.getElementById('errorMsg').textContent       = msg;
+  }
+
+  function showToast(msg) {
+    const el = document.getElementById('toast');
+    document.getElementById('toastMsg').textContent = msg;
+    el.classList.add('show');
+    setTimeout(() => el.classList.remove('show'), 3000);
+  }
+
+  function nowStr() {
+    return new Date().toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' });
+  }
+  function stamp() { return new Date().toISOString().split('T')[0]; }
+
+  /* ══════════════════════════════════
+     BOOT
+  ══════════════════════════════════ */
+  document.readyState === 'loading'
+    ? document.addEventListener('DOMContentLoaded', init)
+    : init();
+
+})();
+</script>
+</body>
+</html>

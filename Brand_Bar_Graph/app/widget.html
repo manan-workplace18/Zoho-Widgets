@@ -1,0 +1,387 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Items by Brand</title>
+  <script src="https://js.zohostatic.com/creator/widgets/version/1.0/widgetsdk-min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --border:      #e4e7ed;
+      --text-dark:   #1a1d23;
+      --text-mid:    #4b5468;
+      --text-light:  #8c95a8;
+      --bar-blue:    #1a56db;
+      --bar-track:   #c7d7f8;
+      --count-color: #1a56db;
+    }
+
+    html { width: 100%; height: 100%; }
+    body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #ffffff;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      color: var(--text-dark);
+    }
+
+    .bw-card {
+      width: 100%;
+      height: 100%;
+      background: #ffffff;
+      padding: 20px 22px 14px;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .bw-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 14px;
+      flex-shrink: 0;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .bw-title {
+      font-size: 17px;
+      font-weight: 700;
+      color: var(--text-dark);
+      letter-spacing: -0.3px;
+    }
+
+    .bw-actions { display: flex; gap: 8px; }
+
+    .bw-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 14px;
+      border-radius: 7px;
+      font-size: 12px;
+      font-weight: 600;
+      font-family: inherit;
+      cursor: pointer;
+      border: 1px solid transparent;
+      transition: all 0.18s ease;
+      white-space: nowrap;
+    }
+    .bw-btn:active   { transform: scale(0.96); }
+    .bw-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    .bw-btn-export {
+      background: #1a56db;
+      color: #fff;
+    }
+    .bw-btn-export:hover:not(:disabled) {
+      background: #1446bc;
+      transform: translateY(-1px);
+      box-shadow: 0 4px 14px rgba(26,86,219,0.28);
+    }
+
+    .bw-state {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      color: var(--text-light);
+      font-size: 14px;
+    }
+    .bw-state-icon  { font-size: 26px; }
+    .bw-state-error { color: #c0392b; }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .spinning { display: inline-block; animation: spin 0.75s linear infinite; }
+
+    .bw-scroll {
+      flex: 1;
+      overflow-y: auto;
+      overflow-x: hidden;
+      margin: 0 -4px;
+      padding: 0 4px;
+    }
+    .bw-scroll::-webkit-scrollbar       { width: 5px; }
+    .bw-scroll::-webkit-scrollbar-track { background: transparent; }
+    .bw-scroll::-webkit-scrollbar-thumb { background: #d1d5db; border-radius: 99px; }
+
+    .bw-row {
+      padding: 11px 0;
+      border-bottom: 1px solid var(--border);
+      opacity: 0;
+      transform: translateY(6px);
+      animation: rowIn 0.38s ease forwards;
+    }
+    .bw-row:last-child { border-bottom: none; }
+
+    @keyframes rowIn { to { opacity: 1; transform: translateY(0); } }
+
+    .bw-row-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      margin-bottom: 8px;
+    }
+
+    .bw-brand-name {
+      font-size: 13.5px;
+      font-weight: 500;
+      color: var(--text-dark);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 78%;
+    }
+
+    .bw-count {
+      font-size: 13.5px;
+      font-weight: 700;
+      color: var(--count-color);
+      flex-shrink: 0;
+      margin-left: 10px;
+    }
+
+    .bw-bar-track {
+      width: 100%;
+      height: 7px;
+      background: var(--bar-track);
+      border-radius: 99px;
+      overflow: hidden;
+    }
+
+    .bw-bar-fill {
+      height: 100%;
+      width: 0%;
+      border-radius: 99px;
+      background: var(--bar-blue);
+      transition: width 0.9s cubic-bezier(0.22, 1, 0.36, 1);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .bw-bar-fill::after {
+      content: '';
+      position: absolute;
+      top: 0; left: -80%;
+      width: 60%; height: 100%;
+      background: linear-gradient(90deg, transparent, rgba(255,255,255,0.55), transparent);
+      animation: shimmer 1.8s ease infinite;
+    }
+    @keyframes shimmer { 0% { left: -80%; } 100% { left: 140%; } }
+
+    .bw-footer {
+      flex-shrink: 0;
+      display: flex;
+      justify-content: flex-start;
+      align-items: center;
+      margin-top: 12px;
+      padding-top: 12px;
+      border-top: 1px solid var(--border);
+    }
+    .bw-total { font-size: 11.5px; color: var(--text-light); }
+    .bw-total b { color: var(--text-mid); }
+
+    .bw-toast {
+      position: fixed;
+      bottom: 18px; right: 18px;
+      background: #1a1d23;
+      color: #fff;
+      font-size: 12.5px;
+      font-weight: 500;
+      font-family: inherit;
+      padding: 10px 16px;
+      border-radius: 9px;
+      box-shadow: 0 6px 20px rgba(0,0,0,0.22);
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      transform: translateY(60px);
+      opacity: 0;
+      transition: transform 0.3s cubic-bezier(0.22,1,0.36,1), opacity 0.25s;
+      z-index: 999;
+      pointer-events: none;
+    }
+    .bw-toast.show { transform: translateY(0); opacity: 1; }
+  </style>
+</head>
+<body>
+
+<div class="bw-card">
+
+  <div class="bw-header">
+    <div class="bw-title">Items by Brand</div>
+    <div class="bw-actions">
+      <button class="bw-btn bw-btn-export" id="exportBtn" onclick="exportCSV()" disabled>
+        ↓ Export CSV
+      </button>
+    </div>
+  </div>
+
+  <div class="bw-state" id="bw-loading">
+    <div class="bw-state-icon spinning">⟳</div>
+    <div>Loading data…</div>
+  </div>
+
+  <div class="bw-state bw-state-error" id="bw-error" style="display:none;">
+    <div class="bw-state-icon">⚠</div>
+    <div id="bw-error-msg">Something went wrong.</div>
+  </div>
+
+  <div id="bw-chart" style="display:none; flex:1; flex-direction:column; overflow:hidden;">
+    <div class="bw-scroll" id="bw-rows"></div>
+    <div class="bw-footer">
+      <div class="bw-total">
+        Total: <b id="bw-total-val">—</b> items across <b id="bw-brand-count">—</b> brands
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<div class="bw-toast" id="bw-toast">
+  <span>✓</span>
+  <span id="bw-toast-msg">Exported!</span>
+</div>
+
+<script>
+(function () {
+
+  let chartData = null;
+
+  async function init() {
+    try {
+      await ZOHO.CREATOR.init();
+      await loadData();
+    } catch (err) {
+      showError('SDK init failed: ' + err.message);
+    }
+  }
+
+  window.loadData = async function () {
+    showLoading();
+    try {
+      const records = await fetchAllRecords();
+      chartData     = processRecords(records);
+      renderChart(chartData);
+    } catch (err) {
+      showError('Failed to load: ' + err.message);
+    }
+  };
+
+  async function fetchAllRecords() {
+    const config = {
+      appName:    'item-repairr',
+      reportName: 'All_Items',
+    };
+    const res = await ZOHO.CREATOR.API.getAllRecords(config);
+    if (!res || !res.data) throw new Error('No data returned');
+    return res.data;
+  }
+
+  function processRecords(records) {
+    const map = {};
+    records.forEach(r => {
+      if (r.Brand && r.Brand.display_value) {
+        const name = r.Brand.display_value.trim();
+        const key  = name.toLowerCase();
+        if (!map[key]) map[key] = { display: name, count: 0 };
+        map[key].count++;
+      }
+    });
+    const sorted = Object.values(map).sort((a, b) => b.count - a.count);
+    const total  = sorted.reduce((s, d) => s + d.count, 0);
+    return { sorted, total };
+  }
+
+  function renderChart({ sorted, total }) {
+    if (!sorted.length) { showError('No brand data found.'); return; }
+
+    const max    = sorted[0].count;
+    const rowsEl = document.getElementById('bw-rows');
+    rowsEl.innerHTML = '';
+
+    sorted.forEach(({ display, count }, i) => {
+      const pct = (count / max) * 100;
+      const row = document.createElement('div');
+      row.className = 'bw-row';
+      row.style.animationDelay = (i * 60) + 'ms';
+      row.innerHTML = `
+        <div class="bw-row-top">
+          <span class="bw-brand-name" title="${display}">${display}</span>
+          <span class="bw-count">${count}</span>
+        </div>
+        <div class="bw-bar-track">
+          <div class="bw-bar-fill" data-pct="${pct}"></div>
+        </div>`;
+      rowsEl.appendChild(row);
+    });
+
+    document.getElementById('bw-total-val').textContent   = total.toLocaleString();
+    document.getElementById('bw-brand-count').textContent = sorted.length;
+
+    document.getElementById('bw-loading').style.display = 'none';
+    document.getElementById('bw-error').style.display   = 'none';
+    const chart = document.getElementById('bw-chart');
+    chart.style.display       = 'flex';
+    chart.style.flex          = '1';
+    chart.style.flexDirection = 'column';
+    chart.style.overflow      = 'hidden';
+
+    document.getElementById('exportBtn').disabled = false;
+
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      document.querySelectorAll('.bw-bar-fill').forEach(bar => {
+        bar.style.width = bar.dataset.pct + '%';
+      });
+    }));
+  }
+
+  window.exportCSV = function () {
+    if (!chartData) return;
+    let csv = 'Rank,Brand,Item Count\n';
+    chartData.sorted.forEach(({ display, count }, i) => {
+      csv += `${i + 1},"${display}",${count}\n`;
+    });
+    const a = Object.assign(document.createElement('a'), {
+      href:     URL.createObjectURL(new Blob([csv], { type: 'text/csv' })),
+      download: `Items_By_Brand_${new Date().toISOString().split('T')[0]}.csv`
+    });
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    toast('CSV exported successfully!');
+  };
+
+  function showLoading() {
+    document.getElementById('bw-loading').style.display = 'flex';
+    document.getElementById('bw-error').style.display   = 'none';
+    document.getElementById('bw-chart').style.display   = 'none';
+  }
+  function showError(msg) {
+    document.getElementById('bw-loading').style.display = 'none';
+    document.getElementById('bw-error').style.display   = 'flex';
+    document.getElementById('bw-error-msg').textContent = msg;
+  }
+  function toast(msg) {
+    const el = document.getElementById('bw-toast');
+    document.getElementById('bw-toast-msg').textContent = msg;
+    el.classList.add('show');
+    setTimeout(() => el.classList.remove('show'), 3000);
+  }
+
+  document.readyState === 'loading'
+    ? document.addEventListener('DOMContentLoaded', init)
+    : init();
+
+})(); 
+</script>
+</body>
+</html>

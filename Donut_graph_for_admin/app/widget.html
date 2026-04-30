@@ -1,0 +1,554 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Repair Status</title>
+<script src="https://js.zohostatic.com/creator/widgets/version/1.0/widgetsdk-min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/apexcharts"></script>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet"/>
+
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --bg:           #f5f7fb;
+  --card:         #ffffff;
+  --border:       #e4e8f0;
+  --accent:       #2563eb;
+  --text:         #111827;
+  --text-mid:     #4b5563;
+  --text-muted:   #9ca3af;
+  --shadow-card:  0 1px 4px rgba(0,0,0,0.06), 0 4px 16px rgba(0,0,0,0.05);
+}
+
+html, body {
+  width: 100%; height: 100%;
+  background: var(--bg);
+  font-family: 'Plus Jakarta Sans', sans-serif;
+  overflow: hidden;
+}
+
+/* ── SHELL ────────────────────────── */
+.widget {
+  width: 100%; height: 100%;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  box-shadow: var(--shadow-card);
+  display: flex;
+  flex-direction: column;
+  padding: 16px 20px 12px;
+  gap: 0;
+  overflow: hidden;
+}
+
+/* ── HEADER ───────────────────────── */
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-shrink: 0;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--border);
+}
+
+.header-left h2 {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--text);
+  letter-spacing: -0.2px;
+}
+#subtitle {
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--text-muted);
+  margin-top: 2px;
+}
+
+.controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+/* ── FILTER PILLS ─────────────────── */
+.filters {
+  display: flex;
+  background: #f1f4fb;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 3px;
+  gap: 2px;
+}
+.filter {
+  border: none;
+  padding: 5px 10px;
+  background: transparent;
+  cursor: pointer;
+  border-radius: 6px;
+  font-size: 11.5px;
+  font-weight: 500;
+  font-family: inherit;
+  color: var(--text-muted);
+  transition: background 0.15s, color 0.15s, box-shadow 0.15s;
+  white-space: nowrap;
+}
+.filter:hover { color: var(--text); background: rgba(255,255,255,0.7); }
+.filter.active {
+  background: #ffffff;
+  color: var(--accent);
+  font-weight: 700;
+  box-shadow: 0 1px 4px rgba(0,0,0,0.10);
+}
+
+/* ── EXPORT ───────────────────────── */
+#exportBtn {
+  background: var(--accent);
+  color: #fff;
+  border: none;
+  padding: 6px 13px;
+  border-radius: 7px;
+  font-size: 12px;
+  font-weight: 600;
+  font-family: inherit;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.15s, transform 0.15s, box-shadow 0.15s;
+  box-shadow: 0 2px 8px rgba(37,99,235,0.22);
+}
+#exportBtn:hover {
+  background: #1d4ed8;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 14px rgba(37,99,235,0.30);
+}
+#exportBtn:active { transform: scale(0.97); }
+
+/* ── BODY ─────────────────────────── */
+.body-area {
+  flex: 1;
+  display: flex;
+  gap: 0;
+  overflow: hidden;
+  min-height: 0;
+  padding-top: 10px;
+}
+
+/* ── CHART SIDE ───────────────────── */
+.chart-side {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+}
+
+#chart { width: 100%; height: 100%; }
+
+/* ── LEGEND SIDE ──────────────────── */
+.legend-side {
+  width: 175px;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 6px;
+  padding: 6px 0 6px 4px;
+  overflow-y: auto;
+}
+.legend-side::-webkit-scrollbar { width: 3px; }
+.legend-side::-webkit-scrollbar-thumb { background: #e4e8f0; border-radius: 99px; }
+
+.legend-item {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 8px 11px;
+  border-radius: 9px;
+  background: #f8faff;
+  border: 1px solid var(--border);
+  cursor: default;
+  transition: background 0.18s, border-color 0.18s, transform 0.18s;
+  opacity: 0;
+  animation: fadeUp 0.35s ease forwards;
+}
+.legend-item:hover {
+  background: #eef3ff;
+  border-color: #c7d8ff;
+  transform: translateX(-2px);
+}
+
+@keyframes fadeUp {
+  from { opacity: 0; transform: translateY(8px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+.leg-dot {
+  width: 10px; height: 10px;
+  border-radius: 3px;
+  flex-shrink: 0;
+}
+.leg-info { flex: 1; min-width: 0; }
+.leg-name {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.leg-count {
+  font-size: 10.5px;
+  font-weight: 400;
+  color: var(--text-muted);
+}
+.leg-pct {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--text-mid);
+  flex-shrink: 0;
+}
+
+/* ── STATES ───────────────────────── */
+.state-msg {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 10px;
+  color: var(--text-muted);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+@keyframes spin { to { transform: rotate(360deg); } }
+.spin-ring {
+  width: 26px; height: 26px;
+  border: 2.5px solid #e4e8f0;
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+</style>
+</head>
+<body>
+
+<div class="widget">
+
+  <!-- HEADER -->
+  <div class="header">
+    <div class="header-left">
+      <h2>Repair Status</h2>
+      <div id="subtitle">Loading…</div>
+    </div>
+    <div class="controls">
+      <div class="filters">
+        <button class="filter active" data-range="all">All</button>
+        <button class="filter" data-range="today">Today</button>
+        <button class="filter" data-range="week">Week</button>
+        <button class="filter" data-range="7days">7 Days</button>
+        <button class="filter" data-range="30days">30 Days</button>
+        <button class="filter" data-range="month">Month</button>
+        <button class="filter" data-range="year">Year</button>
+      </div>
+      <button id="exportBtn">↓ Export CSV</button>
+    </div>
+  </div>
+
+  <!-- LOADING -->
+  <div class="state-msg" id="state-loading">
+    <div class="spin-ring"></div>
+    <div>Loading repair data…</div>
+  </div>
+
+  <!-- ERROR -->
+  <div class="state-msg" id="state-error" style="display:none;">
+    <div style="font-size:22px;">⚠</div>
+    <div id="error-msg" style="color:#dc2626;"></div>
+  </div>
+
+  <!-- BODY -->
+  <div class="body-area" id="body-area" style="display:none;">
+    <div class="chart-side">
+      <div id="chart"></div>
+    </div>
+    <div class="legend-side" id="legend-panel"></div>
+  </div>
+
+</div>
+
+<script>
+(function () {
+
+  let allRecords   = [];
+  let currentRange = 'all';
+  let chart        = null;
+
+  const RANGE_LABELS = {
+    all: 'All Time', today: 'Today', week: 'This Week',
+    '7days': 'Last 7 Days', '30days': 'Last 30 Days',
+    month: 'This Month', year: 'This Year'
+  };
+
+  const STATUS_COLORS = {
+    'Repaired':    '#22c55e',
+    'Resolved':    '#10b981',
+    'Pending':     '#f59e0b',
+    'In Repair':   '#3b6ef5',
+    'In Progress': '#6366f1',
+    'Closed':      '#8b5cf6',
+    'Cancelled':   '#94a3b8',
+    'Unknown':     '#cbd5e1'
+  };
+  const FALLBACK = ['#3b82f6','#a855f7','#ec4899','#14b8a6','#f97316','#06b6d4'];
+
+  /* ── INIT ─────────────────────── */
+  async function init() {
+    try {
+      await ZOHO.CREATOR.init();
+      allRecords = await fetchData();
+      setupFilters();
+      setupExport();
+      render('all');
+    } catch (e) {
+      showError(e.message || 'Initialisation failed');
+    }
+  }
+
+  /* ── FETCH (paginated) ────────── */
+  async function fetchData() {
+    let all = [], page = 1;
+    while (true) {
+      const res = await ZOHO.CREATOR.API.getAllRecords({
+        appName:    'item-repairr',
+        reportName: 'All_Item_Repair_Requests',
+        page:       page,
+        pageSize:   200
+      });
+      if (!res.data || res.data.length === 0) break;
+      all = all.concat(res.data);
+      if (res.data.length < 200) break;
+      page++;
+    }
+    return all;
+  }
+
+  /* ── FILTER ───────────────────── */
+  function filterData(records, range) {
+    if (range === 'all') return records;
+    const now = new Date();
+    let cutoff;
+    if (range === 'today') {
+      cutoff = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    } else if (range === 'week') {
+      cutoff = new Date(now.getFullYear(), now.getMonth(), now.getDate() - now.getDay());
+    } else if (range === '7days') {
+      cutoff = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 7);
+    } else if (range === '30days') {
+      cutoff = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 30);
+    } else if (range === 'month') {
+      cutoff = new Date(now.getFullYear(), now.getMonth(), 1);
+    } else if (range === 'year') {
+      cutoff = new Date(now.getFullYear(), 0, 1);
+    }
+    return records.filter(r => {
+      const d = new Date(r.Request_Date);
+      return !isNaN(d) && d >= cutoff;
+    });
+  }
+
+  /* ── PROCESS ──────────────────── */
+  function process(records) {
+    const map = {};
+    records.forEach(r => {
+      let s = r.Status?.display_value || r.Status
+           || r.Repair_Status?.display_value || r.Repair_Status
+           || 'Unknown';
+      s = String(s).trim() || 'Unknown';
+      map[s] = (map[s] || 0) + 1;
+    });
+    return Object.fromEntries(Object.entries(map).sort((a, b) => b[1] - a[1]));
+  }
+
+  /* ── RENDER ───────────────────── */
+  function render(range) {
+    currentRange = range;
+    const filtered = filterData(allRecords, range);
+    const data     = process(filtered);
+    const total    = filtered.length;
+
+    document.getElementById('subtitle').textContent =
+      `${total.toLocaleString()} request${total !== 1 ? 's' : ''} · ${RANGE_LABELS[range]}`;
+
+    document.getElementById('state-loading').style.display = 'none';
+    document.getElementById('state-error').style.display   = 'none';
+    document.getElementById('body-area').style.display     = 'flex';
+
+    if (!total) {
+      // destroy chart so blank state is clean
+      if (chart) { chart.destroy(); chart = null; }
+      document.getElementById('chart').innerHTML = '';
+      document.getElementById('legend-panel').innerHTML =
+        '<div style="color:#9ca3af;font-size:13px;text-align:center;padding:20px 0;">No data for this period</div>';
+      return;
+    }
+
+    renderChart(data, total);
+    renderLegend(data, total);
+  }
+
+  /* ── CHART ────────────────────── */
+  function renderChart(data, total) {
+    const labels = Object.keys(data);
+    const series = Object.values(data);
+    const colors = labels.map((l, i) => STATUS_COLORS[l] || FALLBACK[i % FALLBACK.length]);
+
+    /* destroy previous instance cleanly */
+    if (chart) {
+      chart.destroy();
+      chart = null;
+      document.getElementById('chart').innerHTML = '';
+    }
+
+    /* measure available space */
+    const wrap = document.querySelector('.chart-side');
+    const size = Math.max(Math.min(wrap.offsetWidth, wrap.offsetHeight) - 16, 180);
+
+    chart = new ApexCharts(document.getElementById('chart'), {
+      chart: {
+        type:    'donut',
+        width:   size,
+        height:  size,
+        animations: { enabled: true, easing: 'easeinout', speed: 600 },
+        toolbar: { show: false }
+      },
+      series:  series,
+      labels:  labels,
+      colors:  colors,
+      legend:  { show: false },
+      dataLabels: { enabled: false },
+      stroke: { width: 2, colors: ['#ffffff'] },
+      plotOptions: {
+        pie: {
+          donut: {
+            size: '65%',
+            /* ── TOTAL IN CENTER ── */
+            labels: {
+              show: true,
+              total: {
+                show:      true,
+                showAlways: true,
+                label:     'Total',
+                fontSize:  '12px',
+                fontFamily: 'Plus Jakarta Sans, sans-serif',
+                fontWeight: 500,
+                color:     '#9ca3af',
+                formatter: () => total.toLocaleString()
+              },
+              value: {
+                show:      true,
+                fontSize:  '22px',
+                fontFamily: 'Plus Jakarta Sans, sans-serif',
+                fontWeight: 700,
+                color:     '#111827',
+                offsetY:   4,
+                formatter: (val) => val
+              },
+              name: {
+                show:      true,
+                fontSize:  '11px',
+                fontFamily: 'Plus Jakarta Sans, sans-serif',
+                fontWeight: 500,
+                color:     '#9ca3af',
+                offsetY:   -4
+              }
+            }
+          },
+          expandOnClick: false
+        }
+      },
+      tooltip: {
+        theme: 'light',
+        style: { fontFamily: 'Plus Jakarta Sans, sans-serif', fontSize: '12px' },
+        y: { formatter: (val) => `${val} (${((val / total) * 100).toFixed(1)}%)` }
+      },
+      states: {
+        hover:  { filter: { type: 'lighten', value: 0.05 } },
+        active: { filter: { type: 'darken',  value: 0.10 } }
+      }
+    });
+
+    chart.render();
+  }
+
+  /* ── LEGEND ───────────────────── */
+  function renderLegend(data, total) {
+    const panel  = document.getElementById('legend-panel');
+    panel.innerHTML = '';
+    Object.entries(data).forEach(([label, count], i) => {
+      const pct   = ((count / total) * 100).toFixed(1);
+      const color = STATUS_COLORS[label] || FALLBACK[i % FALLBACK.length];
+      const item  = document.createElement('div');
+      item.className = 'legend-item';
+      item.style.animationDelay = (i * 50) + 'ms';
+      item.innerHTML = `
+        <div class="leg-dot" style="background:${color};"></div>
+        <div class="leg-info">
+          <div class="leg-name" title="${label}">${label}</div>
+          <div class="leg-count">${count} item${count !== 1 ? 's' : ''}</div>
+        </div>
+        <div class="leg-pct">${pct}%</div>`;
+      panel.appendChild(item);
+    });
+  }
+
+  /* ── FILTER UI ────────────────── */
+  function setupFilters() {
+    document.querySelectorAll('.filter').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.filter').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        render(btn.dataset.range);
+      });
+    });
+  }
+
+  /* ── EXPORT ───────────────────── */
+  function setupExport() {
+    document.getElementById('exportBtn').addEventListener('click', () => {
+      const filtered = filterData(allRecords, currentRange);
+      const data     = process(filtered);
+      const total    = filtered.length;
+      let csv = 'Rank,Status,Count,Percentage\n';
+      Object.entries(data).forEach(([k, v], i) => {
+        csv += `${i + 1},"${k}",${v},${((v / total) * 100).toFixed(1)}%\n`;
+      });
+      const a = Object.assign(document.createElement('a'), {
+        href:     URL.createObjectURL(new Blob([csv], { type: 'text/csv' })),
+        download: `Repair_Status_${new Date().toISOString().split('T')[0]}.csv`
+      });
+      document.body.appendChild(a); a.click(); a.remove();
+    });
+  }
+
+  /* ── ERROR ────────────────────── */
+  function showError(msg) {
+    document.getElementById('state-loading').style.display = 'none';
+    document.getElementById('state-error').style.display   = 'flex';
+    document.getElementById('error-msg').textContent       = msg;
+  }
+
+  /* ── BOOT ─────────────────────── */
+  document.readyState === 'loading'
+    ? document.addEventListener('DOMContentLoaded', init)
+    : init();
+
+})();
+</script>
+</body>
+</html>

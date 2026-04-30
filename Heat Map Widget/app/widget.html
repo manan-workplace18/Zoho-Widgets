@@ -1,0 +1,503 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+    <meta charset="UTF-8">
+    <script src="https://js.zohostatic.com/creator/widgets/version/1.0/widgetsdk-min.js"></script>
+</head>
+
+<body>
+    <div id="heatmap-widget" style="width: 100%; height: 100%;">
+        <div class="hm-container">
+            <div class="hm-header-section">
+                <h2 class="hm-title">Repair Request by Category</h2>
+                <button id="exportBtn" class="hm-export-btn">↓ Export CSV</button>
+            </div>
+
+            <div id="hm-loading" class="hm-loading">
+                ⏳ Loading heatmap data...
+            </div>
+
+            <div id="hm-error" class="hm-error" style="display: none;">
+                ❌ Error loading data
+            </div>
+
+            <div id="hm-content" style="display: none;">
+                <div class="hm-grid hm-header" id="hm-header"></div>
+                <div id="hm-rows"></div>
+            </div>
+        </div>
+    </div>
+
+    <style>
+        html,
+        body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+        }
+
+        /* CHANGED: added display flex + flex-direction, removed overflow-y */
+        .hm-container {
+            background: #ffff;
+            border-radius: 14px;
+            padding: 20px;
+            width: 100%;
+            height: 100%;
+            box-sizing: border-box;
+            display: flex;
+            flex-direction: column;
+            overflow-x: hidden;
+            box-shadow: 0 2px 12px rgba(0, 0, 0, 0.08);
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+        }
+
+        /* CHANGED: added flex-shrink: 0 so title never scrolls away */
+        .hm-header-section {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 24px;
+            gap: 16px;
+            flex-wrap: wrap;
+            flex-shrink: 0;
+            /* ← NEW */
+        }
+
+        .hm-title {
+            font-size: 18px;
+            font-weight: 700;
+            color: #1a1a1a;
+            margin: 0;
+            letter-spacing: -0.3px;
+        }
+
+        .hm-export-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 6px 14px;
+            border-radius: 7px;
+            font-size: 12px;
+            font-weight: 600;
+            font-family: inherit;
+            cursor: pointer;
+            border: 1px solid transparent;
+            transition: all 0.18s;
+            white-space: nowrap;
+            background-color: #1a56db;
+            color: white;
+        }
+
+        .hm-export-btn:hover {
+            background: #1446bc;
+            transform: translateY(-1px);
+            box-shadow: 0 4px 14px rgba(26, 86, 219, 0.28);
+        }
+
+        .hm-export-btn:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+
+        .hm-loading {
+            text-align: center;
+            padding: 48px;
+            color: #757575;
+            font-size: 14px;
+        }
+
+        .hm-error {
+            text-align: center;
+            padding: 40px;
+            color: #d32f2f;
+            font-size: 14px;
+            background: #ffebee;
+            border: 1px solid #ffcdd2;
+            border-radius: 8px;
+        }
+
+        /* CHANGED: takes remaining height, scrolls only this area */
+        #hm-content {
+            flex: 1;
+            min-height: 0;
+            overflow-y: auto;
+            overflow-x: hidden;
+        }
+
+        /* month header inside scroll area stays at top of scroll */
+        .hm-header {
+            padding-bottom: 10px;
+            border-bottom: 2px solid #eeeeee;
+            margin-bottom: 8px;
+            position: sticky;
+            /* ← NEW: month labels stick while scrolling */
+            top: 0;
+            z-index: 1;
+        }
+
+        .hm-grid {
+            display: grid;
+            grid-template-columns: 110px repeat(12, 1fr);
+            gap: 4px;
+            align-items: center;
+            width: 100%;
+            margin-bottom: 6px;
+        }
+
+        .hm-label-header {
+            grid-column: 1;
+        }
+
+        .hm-month {
+            font-size: 10px;
+            font-weight: 700;
+            text-align: center;
+            color: #9e9e9e;
+            letter-spacing: 0;
+            text-transform: uppercase;
+            padding: 4px 0;
+            white-space: nowrap;
+            overflow: hidden;
+        }
+
+        .hm-label {
+            font-size: 13px;
+            font-weight: 600;
+            color: #424242;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            min-height: 42px;
+            display: flex;
+            align-items: center;
+            padding-right: 8px;
+        }
+
+        .hm-cell {
+            width: 100%;
+            min-height: 42px;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
+            position: relative;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 13px;
+            font-weight: 700;
+            color: #333;
+        }
+
+        .hm-cell:hover {
+            transform: scale(1.1);
+            box-shadow: 0 4px 14px rgba(0, 0, 0, 0.15);
+            z-index: 10;
+        }
+
+        .hm-cell.zero {
+            background: #e8eaed;
+        }
+        .hm-cell.light-green
+        {
+            background: #c7e6d5;
+        }
+        .hm-cell.medium-green
+        {
+            background:#8ed1a6;
+        }
+
+        .hm-cell.darkest-green {
+            background: #32c77f;
+        }
+
+        .hm-cell.light-Orange {
+            background: #f3e1c7;
+        }
+
+        .hm-cell.medium-Orange {
+            background: #f6c177;
+        }
+
+        .hm-cell.darkest-Orange {
+            background:#f59e0b;
+        }
+
+        .hm-cell.light-Red
+        {
+            background: #f8c1c1;
+        }
+        .hm-cell.medium-Red
+        {
+            background: #e57373;
+        }
+
+        .hm-cell.darkest-Red {
+            background: #eb3030;
+        }
+
+        @media (max-width: 768px) {
+            .hm-container {
+                padding: 12px;
+            }
+
+            .hm-title {
+                font-size: 15px;
+            }
+
+            .hm-grid {
+                grid-template-columns: 80px repeat(12, 1fr);
+                gap: 3px;
+            }
+
+            .hm-cell {
+                min-height: 28px;
+            }
+
+            .hm-label {
+                font-size: 10px;
+                min-height: 28px;
+            }
+
+            .hm-month {
+                font-size: 9px;
+            }
+
+            .hm-header-section {
+                flex-direction: column;
+                align-items: flex-start;
+            }
+        }
+    </style>
+
+    <script>
+        (function () {
+            const MONTH_NAMES = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+            // Generate rolling last 12 months (including current month)
+            function getLast12Months() {
+                const now = new Date();
+                const months = [];
+                for (let i = 11; i >= 0; i--) {
+                    const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+                    const key = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
+                    const label = MONTH_NAMES[d.getMonth()] + " '" + String(d.getFullYear()).slice(-2);
+                    months.push({ key, label });
+                }
+                return months;
+            }
+
+            const ROLLING_MONTHS = getLast12Months();
+
+
+            // Initialize widget
+            async function initHeatmap() {
+                try {
+                    console.log("Initializing heatmap...");
+
+                    await ZOHO.CREATOR.init();
+                    console.log("SDK initialized");
+
+                    const records = await fetchapi();   // ✅ get data
+                    console.log("Records:", records);
+
+                    const heatmapData = processData(records);  // ✅ process
+                    console.log("Processed:", heatmapData);
+
+                    renderHeatmap(heatmapData);   // ✅ render UI
+                    setupExport(heatmapData);     // ✅ enable export
+
+                } catch (error) {
+                    console.error("Error initializing heatmap:", error);
+                    showError("Failed to load heatmap data: " + error.message);
+                }
+            }
+
+            // Fetch data using Zoho Creator API
+            async function fetchapi() {
+                let all = [];
+                let page = 1;
+                const pageSize = 200;
+                while (true) {
+                        const res = await ZOHO.CREATOR.API.getAllRecords({
+                            appName: 'item-repairr',
+                            reportName: 'All_Item_Repair_Requests',
+                            page: page,
+                            pageSize: pageSize
+                        });
+
+                        if (!res || !res.data || res.data.length === 0) break;
+
+                        all = all.concat(res.data);
+
+                        // If fewer than 200 returned, we've hit the last page
+                        if (res.data.length < pageSize) break;
+
+                        page++;
+                    }
+
+                return all;
+            }
+
+            // Process raw data into heatmap format
+            function processData(records) {
+                const dataMap = {};
+
+                // Build a set of valid month keys for quick lookup
+                const validKeys = new Set(ROLLING_MONTHS.map(m => m.key));
+
+                // Group by category, only count records within the rolling 12-month window
+                records.forEach(record => {
+                    if (record.Reason && record.Reason.display_value) {
+                        const category = record.Reason.display_value;
+
+                        if (!dataMap[category]) {
+                            dataMap[category] = {};
+                            ROLLING_MONTHS.forEach(m => dataMap[category][m.key] = 0);
+                        }
+
+                        // Count by month+year
+                        if (record.Request_Date) {
+                            const date = new Date(record.Request_Date);
+                            const recordKey = date.getFullYear() + '-' + String(date.getMonth() + 1).padStart(2, '0');
+
+                            // Only count if the record falls within our 12-month window
+                            if (validKeys.has(recordKey)) {
+                                dataMap[category][recordKey]++;
+                            }
+                        }
+                    }
+                });
+
+                // Sort categories by total count and keep only top 5
+                const topCategories = Object.keys(dataMap)
+                    .map(cat => ({
+                        name: cat,
+                        total: ROLLING_MONTHS.reduce((sum, m) => sum + dataMap[cat][m.key], 0)
+                    }))
+                    .sort((a, b) => b.total - a.total)
+                    .slice(0, 5)
+                    .map(c => c.name);
+
+                // Find max value for color scaling (only among top 5)
+                let maxValue = 0;
+                topCategories.forEach(cat => {
+                    ROLLING_MONTHS.forEach(m => {
+                        if (dataMap[cat][m.key] > maxValue) maxValue = dataMap[cat][m.key];
+                    });
+                });
+
+                return {
+                    categories: topCategories,
+                    data: dataMap,
+                    maxValue: maxValue || 1
+                };
+            }
+
+            // Get color class based on ratio
+            function getColorClass(ratio, maxValue) {
+                if (maxValue === 0) return "zero";
+                const percent = (ratio * 100) / maxValue;
+
+                if (percent > 80) return "darkest-Red";
+                if (percent > 70) return "medium-Red";
+                if (percent > 60) return "light-Red";
+                if (percent > 50) return "darkest-Orange";
+                if (percent > 40) return "medium-Orange";
+                if (percent > 30) return "light-Orange";
+                if (percent > 20) return "darkest-green";
+                if (percent > 10) return "medium-green";
+                if (percent > 0) return "light-green";
+
+
+                return "zero";
+            }
+
+            // Render heatmap to DOM
+            function renderHeatmap(heatmapData) {
+                const { categories, data, maxValue } = heatmapData;
+
+                // Render header with rolling month labels
+                const headerDiv = document.getElementById('hm-header');
+                headerDiv.innerHTML = `
+            <div class="hm-label-header"></div>
+            ${ROLLING_MONTHS.map(m => `<div class="hm-month">${m.label}</div>`).join('')}
+        `;
+
+                // Render rows
+                const rowsDiv = document.getElementById('hm-rows');
+                rowsDiv.innerHTML = categories.map(cat => {
+                    const rowData = data[cat];
+                    return `
+                <div class="hm-grid">
+                    <div class="hm-label" title="${cat}">${cat}</div>
+                    ${ROLLING_MONTHS.map(m => {
+                        const val = rowData[m.key];
+                        const colorClass = getColorClass(val, maxValue);
+                        return `<div class="hm-cell ${colorClass}" title="${m.label}: ${val} Requests">${val > 0 ? val : ''}</div>`;
+                    }).join('')}
+                </div>
+            `;
+                }).join('');
+
+                // Show content, hide loading
+                document.getElementById('hm-loading').style.display = 'none';
+                document.getElementById('hm-content').style.display = 'block';
+            }
+
+            // Setup export functionality
+            function setupExport(heatmapData) {
+                document.getElementById('exportBtn').addEventListener('click', function () {
+                    exportToCSV(heatmapData);
+                });
+            }
+
+            // Export heatmap data to CSV
+            function exportToCSV(heatmapData) {
+                const { categories, data } = heatmapData;
+
+                // Build CSV content with rolling month labels
+                let csv = 'Category,' + ROLLING_MONTHS.map(m => m.label).join(',') + '\n';
+
+                categories.forEach(cat => {
+                    const row = [cat];
+                    ROLLING_MONTHS.forEach(m => {
+                        row.push(data[cat][m.key]);
+                    });
+                    csv += row.join(',') + '\n';
+                });
+
+                // Create blob and download
+                const blob = new Blob([csv], { type: 'text/csv' });
+                const url = window.URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `Repair_Heatmap_${new Date().toISOString().split('T')[0]}.csv`;
+                document.body.appendChild(a);
+                a.click();
+                window.URL.revokeObjectURL(url);
+                document.body.removeChild(a);
+            }
+
+            // Show error message
+            function showError(message) {
+                document.getElementById('hm-loading').style.display = 'none';
+                const errorDiv = document.getElementById('hm-error');
+                errorDiv.textContent = message;
+                errorDiv.style.display = 'block';
+            }
+
+            // Start when document is ready
+            if (document.readyState === 'loading') {
+                document.addEventListener('DOMContentLoaded', initHeatmap);
+            } else {
+                initHeatmap();
+            }
+        })();
+    </script>
+</body>
+
+</html>

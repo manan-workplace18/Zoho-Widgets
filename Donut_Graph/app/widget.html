@@ -1,0 +1,625 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8"/>
+<title>Repair Status</title>
+<script src="https://js.zohostatic.com/creator/widgets/version/1.0/widgetsdk-min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/echarts/5.4.3/echarts.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+html, body {
+    width: 100%; height: 100%;
+    background: #fff;
+    font-family: 'DM Sans', sans-serif;
+    overflow: hidden;
+}
+
+.widget {
+    width: 100%; height: 100%;
+    display: flex; flex-direction: column;
+    padding: 14px 18px 12px;
+    overflow: hidden;
+}
+
+/* ── HEADER ── */
+.header {
+    display: flex; justify-content: space-between; align-items: center;
+    flex-shrink: 0; margin-bottom: 8px;
+}
+.header-left { display: flex; align-items: center; gap: 10px; }
+.title { font-size: 15px; font-weight: 700; color: #1e293b; letter-spacing: -0.3px; }
+.total-badge {
+    background: #f1f5f9; color: #64748b;
+    padding: 3px 10px; border-radius: 20px;
+    font-size: 11px; font-weight: 600;
+}
+.export-btn {
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 7px 14px; background: #1a56db; color: #fff;
+    border: none; border-radius: 8px;
+    font-size: 11.5px; font-weight: 600; font-family: inherit;
+    cursor: pointer; transition: all 0.16s;
+    box-shadow: 0 2px 8px rgba(30,64,175,0.22);
+}
+.export-btn:hover  { background: #1d3faa; transform: translateY(-1px); }
+.export-btn:active { transform: scale(0.96); }
+.export-btn:disabled { opacity: 0.45; cursor: not-allowed; transform: none; }
+
+/* ── FILTER TABS ── */
+.filter-row {
+    display: flex; gap: 6px;
+    flex-shrink: 0;
+    margin-bottom: 8px;
+}
+.filter-tab {
+    padding: 5px 14px;
+    border-radius: 20px;
+    font-size: 11.5px; font-weight: 600;
+    font-family: inherit;
+    cursor: pointer;
+    border: 1.5px solid #e2e8f0;
+    background: #fff;
+    color: #64748b;
+    transition: all 0.15s;
+}
+.filter-tab:hover { border-color: #6366f1; color: #6366f1; }
+.filter-tab.active {
+    background: #6366f1;
+    border-color: #6366f1;
+    color: #fff;
+    box-shadow: 0 2px 8px rgba(99,102,241,0.28);
+}
+
+/* ── DONUT WRAP ── */
+#chartWrap {
+    flex-shrink: 0;
+    height: 270px;
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+#chart {
+    position: absolute;
+    inset: 0;
+    width: 100% !important;
+    height: 100% !important;
+}
+
+/* ── CENTER LABEL (HTML, not ECharts) ── */
+#centerLabel {
+    position: relative;
+    z-index: 5;
+    text-align: center;
+    pointer-events: none;
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    line-height: 1;
+}
+#centerVal {
+    font-size: 24px; font-weight: 800;
+    color: #1e293b; letter-spacing: -0.5px;
+}
+#centerSub {
+    font-size: 11px; font-weight: 600;
+    color: #94a3b8; margin-top: 4px;
+    max-width: 80px;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+
+/* ── NO DATA ── */
+#noData {
+    position: absolute; inset: 0; z-index: 6;
+    display: none;
+    align-items: center; justify-content: center;
+    flex-direction: column; gap: 6px;
+    background: #fff;
+}
+#noData span:first-child { font-size: 28px; }
+#noData span:last-child  { font-size: 13px; color: #94a3b8; font-weight: 500; }
+
+/* ── LOADING OVERLAY ── */
+.overlay {
+    position: absolute; inset: 0; z-index: 10;
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    gap: 10px; background: #fff;
+    font-size: 13px; color: #94a3b8; font-weight: 500;
+}
+.spinner {
+    width: 24px; height: 24px;
+    border: 2.5px solid #e2e8f0;
+    border-top-color: #6366f1;
+    border-radius: 50%;
+    animation: spin 0.75s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* ── DIVIDER ── */
+.divider {
+    flex-shrink: 0; height: 1px;
+    background: #f1f5f9; margin: 6px 0 6px;
+}
+
+/* ── LEGEND ── */
+#legend {
+    flex: 1; min-height: 0;
+    overflow-y: auto;
+    display: flex; flex-direction: column; gap: 6px;
+    padding-right: 4px;
+}
+#legend::-webkit-scrollbar { width: 4px; }
+#legend::-webkit-scrollbar-thumb { background: #e2e8f0; border-radius: 4px; }
+
+.leg-row {
+    display: flex; align-items: center; gap: 10px;
+    padding: 4px 6px; border-radius: 6px;
+    cursor: pointer; flex-shrink: 0;
+    transition: background 0.15s;
+}
+.leg-row:hover, .leg-row.active { background: #f0f4ff; }
+
+.leg-dot {
+    width: 9px; height: 9px;
+    border-radius: 50%; flex-shrink: 0;
+}
+.leg-label {
+    width: 110px; flex-shrink: 0;
+    font-size: 12px; font-weight: 500; color: #334155;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.leg-bar-wrap {
+    flex: 1; min-width: 40px;
+    height: 5px; background: #f1f5f9;
+    border-radius: 99px; overflow: hidden;
+}
+.leg-bar-fill {
+    height: 100%; width: 0%;
+    border-radius: 99px;
+    transition: width 0.75s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.leg-count {
+    flex-shrink: 0; min-width: 30px;
+    text-align: right;
+    font-size: 12.5px; font-weight: 700; color: #1e293b;
+}
+
+/* ── TOAST ── */
+.toast {
+    position: fixed; bottom: 16px; right: 16px;
+    background: #0f172a; color: #fff;
+    font-size: 12px; font-weight: 500; font-family: inherit;
+    padding: 9px 15px; border-radius: 8px;
+    display: flex; align-items: center; gap: 6px;
+    box-shadow: 0 6px 20px rgba(0,0,0,0.18);
+    transform: translateY(60px); opacity: 0;
+    transition: transform 0.3s cubic-bezier(0.22,1,0.36,1), opacity 0.25s;
+    z-index: 999; pointer-events: none;
+}
+.toast.show { transform: translateY(0); opacity: 1; }
+</style>
+</head>
+<body>
+<div class="widget">
+
+    <!-- HEADER -->
+    <div class="header">
+        <div class="header-left">
+            <span class="title">Repair Status</span>
+            <span class="total-badge" id="totalBadge">— Total</span>
+        </div>
+        <button class="export-btn" id="exportBtn" disabled>↓ Export CSV</button>
+    </div>
+
+    <!-- FILTER TABS -->
+    <div class="filter-row">
+        <button class="filter-tab active" data-filter="all">All</button>
+        <button class="filter-tab" data-filter="year">This Year</button>
+        <button class="filter-tab" data-filter="month">This Month</button>
+        <button class="filter-tab" data-filter="today">Today</button>
+    </div>
+
+    <!-- DONUT -->
+    <div id="chartWrap">
+        <div class="overlay" id="overlay">
+            <div class="spinner"></div>
+            <span>Fetching data…</span>
+        </div>
+
+        <div id="chart"></div>
+
+        <div id="centerLabel">
+            <span id="centerVal">0</span>
+            <span id="centerSub">Total</span>
+        </div>
+
+        <div id="noData">
+            <span>📭</span>
+            <span>No records for this period</span>
+        </div>
+    </div>
+
+    <div class="divider"></div>
+
+    <!-- LEGEND -->
+    <div id="legend"></div>
+
+</div>
+<div class="toast" id="toast"><span>✓</span><span id="toastMsg"></span></div>
+
+<script>
+(function () {
+
+    const PALETTE = [
+        '#10b981','#f59e0b','#6366f1','#f43f5e',
+        '#3b82f6','#14b8a6','#8b5cf6','#f97316',
+        '#06b6d4','#84cc16',
+    ];
+
+    const $       = id => document.getElementById(id);
+    let chart     = null;
+    let allRecs   = [];       /* every fetched record, untouched */
+    let chartData = null;     /* currently displayed processed data */
+    let totalVal  = 0;
+    let activeFilter = 'all';
+
+    /* ══════════════════════════════════════════
+       INIT
+    ══════════════════════════════════════════ */
+    async function init() {
+        try {
+            await ZOHO.CREATOR.init();
+            allRecs = await fetchAll();
+
+            $('overlay').style.display = 'none';
+            $('exportBtn').disabled    = false;
+
+            /* Wire filter tabs */
+            document.querySelectorAll('.filter-tab').forEach(btn => {
+                btn.addEventListener('click', function () {
+                    document.querySelectorAll('.filter-tab').forEach(b => b.classList.remove('active'));
+                    this.classList.add('active');
+                    activeFilter = this.dataset.filter;
+                    applyFilter(activeFilter);
+                });
+            });
+
+            applyFilter('all');
+        } catch (e) {
+            showError(e.message || 'Failed to load');
+        }
+    }
+
+    /* ══════════════════════════════════════════
+       FETCH — paginated
+    ══════════════════════════════════════════ */
+    async function fetchAll() {
+        let all = [], page = 1;
+        while (true) {
+            const res = await ZOHO.CREATOR.API.getAllRecords({
+                appName:    'item-repairr',
+                reportName: 'All_Item_Repair_Requests',
+                page, pageSize: 200
+            });
+            if (!res || !res.data || !res.data.length) break;
+            all = all.concat(res.data);
+            if (res.data.length < 200) break;
+            page++;
+        }
+        return all;
+    }
+
+    /* ══════════════════════════════════════════
+       FILTER
+       Request_Date from Zoho Creator comes as a
+       string in various formats:
+         "DD-MMM-YYYY"  e.g. "05-Apr-2026"
+         "YYYY-MM-DD"   e.g. "2026-04-05"
+         "MM/DD/YYYY"   e.g. "04/05/2026"
+       parseDate() handles all three safely.
+    ══════════════════════════════════════════ */
+    function parseDate(val) {
+        if (!val) return null;
+
+        /* If it's already a JS Date (unlikely but safe) */
+        if (val instanceof Date) return isNaN(val) ? null : val;
+
+        var s = String(val).trim();
+
+        /* "DD-MMM-YYYY" → e.g. "05-Apr-2026" */
+        var m1 = s.match(/^(\d{1,2})-([A-Za-z]{3})-(\d{4})$/);
+        if (m1) {
+            var months = { Jan:0,Feb:1,Mar:2,Apr:3,May:4,Jun:5,
+                           Jul:6,Aug:7,Sep:8,Oct:9,Nov:10,Dec:11 };
+            var mo = months[m1[2]];
+            if (mo !== undefined) return new Date(+m1[3], mo, +m1[1]);
+        }
+
+        /* "YYYY-MM-DD" */
+        var m2 = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
+        if (m2) return new Date(+m2[1], +m2[2] - 1, +m2[3]);
+
+        /* "MM/DD/YYYY" */
+        var m3 = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+        if (m3) return new Date(+m3[3], +m3[1] - 1, +m3[2]);
+
+        /* Last resort — native parse (may be unreliable across locales) */
+        var d = new Date(s);
+        return isNaN(d) ? null : d;
+    }
+
+    function applyFilter(filter) {
+        var now   = new Date();
+        var todayY = now.getFullYear();
+        var todayM = now.getMonth();
+        var todayD = now.getDate();
+
+        var filtered = allRecs.filter(function (r) {
+            if (filter === 'all') return true;
+
+            /*
+              Request_Date field: read raw value.
+              Zoho may return it as a string or nested object.
+            */
+            var raw = r['Request_Date'];
+            if (raw && typeof raw === 'object') {
+                raw = raw.display_value || raw.value || null;
+            }
+
+            var d = parseDate(raw);
+            if (!d) return false;   /* skip records with unparseable dates */
+
+            if (filter === 'today') {
+                return d.getFullYear() === todayY &&
+                       d.getMonth()    === todayM &&
+                       d.getDate()     === todayD;
+            }
+            if (filter === 'month') {
+                return d.getFullYear() === todayY &&
+                       d.getMonth()    === todayM;
+            }
+            if (filter === 'year') {
+                return d.getFullYear() === todayY;
+            }
+            return true;
+        });
+
+        chartData = process(filtered);
+        totalVal  = chartData.total;
+
+        var label = { all:'Total', year:'This Year', month:'This Month', today:'Today' }[filter];
+        $('totalBadge').textContent = totalVal + ' ' + label;
+
+        if (filtered.length === 0) {
+            showNoData();
+        } else {
+            hideNoData();
+            $('centerLabel').style.display = 'flex';
+            setCenterLabel(totalVal, label);
+            renderChart(chartData);
+            renderLegend(chartData);
+        }
+
+        /* Keep export in sync with current filter */
+        $('exportBtn').disabled = (filtered.length === 0);
+    }
+
+    /* ══════════════════════════════════════════
+       PROCESS — group by Status
+    ══════════════════════════════════════════ */
+    function process(records) {
+        var map = {};
+        records.forEach(function (r) {
+            var s = (r.Status && (r.Status.display_value || r.Status)) || 'Unknown';
+            map[s] = (map[s] || 0) + 1;
+        });
+        var total = Object.values(map).reduce(function (a, b) { return a + b; }, 0) || 0;
+        var entries = Object.entries(map)
+            .sort(function (a, b) { return b[1] - a[1]; })
+            .map(function (arr, i) {
+                return {
+                    name:  arr[0],
+                    value: arr[1],
+                    pct:   total > 0 ? ((arr[1] / total) * 100).toFixed(1) : '0.0',
+                    color: PALETTE[i % PALETTE.length]
+                };
+            });
+        return { entries: entries, total: total };
+    }
+
+    /* ══════════════════════════════════════════
+       CENTER LABEL
+    ══════════════════════════════════════════ */
+    function setCenterLabel(val, sub) {
+        $('centerVal').textContent = val;
+        $('centerSub').textContent = sub;
+    }
+
+    /* ══════════════════════════════════════════
+       NO DATA STATE
+    ══════════════════════════════════════════ */
+    function showNoData() {
+        $('noData').style.display      = 'flex';
+        $('centerLabel').style.display = 'none';
+        $('legend').innerHTML          = '';
+        if (chart) { chart.clear(); }
+    }
+    function hideNoData() {
+        $('noData').style.display = 'none';
+    }
+
+    /* ══════════════════════════════════════════
+       RENDER CHART
+       All ECharts labels disabled — HTML div handles center text.
+    ══════════════════════════════════════════ */
+    function renderChart(data) {
+        if (!chart) {
+            chart = echarts.init($('chart'));
+            window.addEventListener('resize', function () { chart && chart.resize(); });
+        }
+
+        chart.setOption({
+            backgroundColor: 'transparent',
+            animation: true,
+            animationDuration: 700,
+            animationEasing: 'cubicOut',
+
+            tooltip: {
+                trigger: 'item',
+                backgroundColor: '#0f172a',
+                borderColor: '#0f172a',
+                borderRadius: 10,
+                padding: [10, 14],
+                textStyle: { color: '#fff', fontFamily: 'DM Sans, sans-serif', fontSize: 12 },
+                formatter: function (p) {
+                    return '<div style="font-size:10.5px;color:#94a3b8;margin-bottom:4px">'
+                        + '<span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:'
+                        + p.color + ';margin-right:6px;vertical-align:middle"></span>' + p.name + '</div>'
+                        + '<div style="font-size:20px;font-weight:800;line-height:1">' + p.value + '</div>'
+                        + '<div style="font-size:10.5px;color:#64748b;margin-top:2px">'
+                        + p.percent.toFixed(1) + '% of total</div>';
+                },
+                extraCssText: 'box-shadow:0 8px 24px rgba(0,0,0,0.18);'
+            },
+
+            series: [{
+                type:   'pie',
+                radius: ['42%', '70%'],
+                center: ['50%', '50%'],
+
+                selectedMode:   'single',
+                selectedOffset: 10,
+                avoidLabelOverlap: false,
+
+                label:    { show: false },
+                labelLine:{ show: false },
+                emphasis: {
+                    label: { show: false },
+                    itemStyle: {
+                        shadowBlur: 14, shadowOffsetY: 4,
+                        shadowColor: 'rgba(0,0,0,0.12)'
+                    }
+                },
+                itemStyle: { borderWidth: 3, borderColor: '#ffffff', borderRadius: 4 },
+
+                data: data.entries.map(function (e) {
+                    return { name: e.name, value: e.value, itemStyle: { color: e.color } };
+                })
+            }]
+        }, true /* notMerge — full replace on filter change */);
+
+        chart.off('mouseover');
+        chart.off('mouseout');
+
+        chart.on('mouseover', function (p) {
+            if (p.componentType !== 'series') return;
+            setCenterLabel(p.value, p.name);
+            highlightLeg(p.name, true);
+        });
+        chart.on('mouseout', function () {
+            var label = { all:'Total', year:'This Year', month:'This Month', today:'Today' }[activeFilter];
+            setCenterLabel(totalVal, label);
+            highlightLeg('', false);
+        });
+    }
+
+    /* ══════════════════════════════════════════
+       RENDER LEGEND
+    ══════════════════════════════════════════ */
+    function renderLegend(data) {
+        var max = data.entries.length ? data.entries[0].value : 1;
+
+        $('legend').innerHTML = data.entries.map(function (e, i) {
+            var targetPct = ((e.value / max) * 100).toFixed(2);
+            return '<div class="leg-row" id="lr' + i + '" data-name="' + escAttr(e.name) + '">'
+                + '<div class="leg-dot" style="background:' + e.color + '"></div>'
+                + '<div class="leg-label" title="' + escAttr(e.name) + '">' + escHtml(e.name) + '</div>'
+                + '<div class="leg-bar-wrap">'
+                +   '<div class="leg-bar-fill" style="background:' + e.color + '" data-target="' + targetPct + '"></div>'
+                + '</div>'
+                + '<div class="leg-count">' + e.value + '</div>'
+                + '</div>';
+        }).join('');
+
+        /* Hover listeners */
+        document.querySelectorAll('.leg-row').forEach(function (row) {
+            var name = row.dataset.name;
+            row.addEventListener('mouseenter', function () { hoverSlice(name, true); });
+            row.addEventListener('mouseleave', function () { hoverSlice(name, false); });
+        });
+
+        /* Animate bars after paint */
+        requestAnimationFrame(function () {
+            setTimeout(function () {
+                document.querySelectorAll('.leg-bar-fill').forEach(function (el) {
+                    el.style.width = el.dataset.target + '%';
+                });
+            }, 150);
+        });
+    }
+
+    /* ── Legend highlight ── */
+    function highlightLeg(name, on) {
+        document.querySelectorAll('.leg-row').forEach(function (el) {
+            el.classList.toggle('active', on && el.dataset.name === name);
+        });
+    }
+
+    /* ── Legend → chart cross-link ── */
+    window.hoverSlice = function (name, on) {
+        if (!chart) return;
+        if (on) {
+            chart.dispatchAction({ type: 'highlight', seriesIndex: 0, name: name });
+            chart.dispatchAction({ type: 'showTip',   seriesIndex: 0, name: name });
+            var entry = chartData.entries.find(function (e) { return e.name === name; });
+            setCenterLabel(entry ? entry.value : totalVal, name);
+        } else {
+            chart.dispatchAction({ type: 'downplay', seriesIndex: 0, name: name });
+            chart.dispatchAction({ type: 'hideTip' });
+            var label = { all:'Total', year:'This Year', month:'This Month', today:'Today' }[activeFilter];
+            setCenterLabel(totalVal, label);
+        }
+        highlightLeg(name, on);
+    };
+
+    /* ══════════════════════════════════════════
+       EXPORT CSV — exports currently filtered data
+    ══════════════════════════════════════════ */
+    $('exportBtn').onclick = function () {
+        if (!chartData || !chartData.entries.length) return;
+        var label = { all:'All', year:'This_Year', month:'This_Month', today:'Today' }[activeFilter];
+        var csv = 'Status,Count,Percentage\n';
+        chartData.entries.forEach(function (e) {
+            csv += '"' + e.name.replace(/"/g, '""') + '",' + e.value + ',' + e.pct + '%\n';
+        });
+        var a      = document.createElement('a');
+        a.href     = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
+        a.download = 'Repair_Status_' + label + '_' + new Date().toISOString().split('T')[0] + '.csv';
+        a.click();
+        showToast('CSV exported!');
+    };
+
+    /* ── Helpers ── */
+    function escAttr(s) { return String(s).replace(/"/g,'&quot;').replace(/'/g,'&#39;'); }
+    function escHtml(s) { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+
+    function showError(msg) {
+        var o = $('overlay');
+        o.style.display = 'flex';
+        o.innerHTML = '<span style="color:#ef4444;font-weight:600;font-size:13px">⚠ ' + msg + '</span>';
+    }
+    function showToast(msg) {
+        $('toastMsg').textContent = msg;
+        $('toast').classList.add('show');
+        setTimeout(function () { $('toast').classList.remove('show'); }, 3000);
+    }
+
+    init();
+})();
+</script>
+</body>
+</html>

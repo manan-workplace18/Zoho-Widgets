@@ -1,0 +1,387 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>KPI Dashboard</title>
+  <script src="https://js.zohostatic.com/creator/widgets/version/1.0/widgetsdk-min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet"/>
+
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:                #f0f4fa;
+      --card-bg:           #ffffff;
+      --card-border:       #e2e8f4;
+      --card-shadow:       0 2px 12px rgba(50,70,130,0.07), 0 1px 3px rgba(50,70,130,0.04);
+      --card-shadow-hover: 0 10px 36px rgba(50,70,130,0.13), 0 2px 8px rgba(50,70,130,0.06);
+
+      --c1-accent:    #2563eb;
+      --c1-icon-bg:   #eff4ff;
+      --c1-tag-bg:    #dbeafe;
+      --c1-tag-color: #1d4ed8;
+      --c1-divider:   #dbeafe;
+
+      --c2-accent:    #d97706;
+      --c2-icon-bg:   #fffbeb;
+      --c2-tag-bg:    #fef3c7;
+      --c2-tag-color: #b45309;
+      --c2-divider:   #fde68a;
+
+      --c3-accent:    #059669;
+      --c3-icon-bg:   #ecfdf5;
+      --c3-tag-bg:    #d1fae5;
+      --c3-tag-color: #047857;
+      --c3-divider:   #a7f3d0;
+
+      --text-head:  #0f172a;
+      --text-label: #475569;
+      --text-sub:   #94a3b8;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      background: var(--bg);
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      /* FIXED: removed overflow:hidden so content is never clipped in Zoho iframe */
+      overflow: auto;
+    }
+
+    /* ── LAYOUT ─────────────────────────────────────────────── */
+    .kpi-wrapper {
+      width: 100%;
+      /* FIXED: use min-height instead of height so the wrapper doesn't force-stretch cards */
+      min-height: 100%;
+      display: flex;
+      align-items: center;
+      padding: 16px 18px;
+    }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 14px;
+      width: 100%;
+    }
+
+    /* ── CARD ───────────────────────────────────────────────── */
+    .kpi-card {
+      background: var(--card-bg);
+      border: 1.5px solid var(--card-border);
+      border-radius: 16px;
+      /* FIXED: tighter padding — was 22px 22px 18px, causing excess height */
+      padding: 16px 18px 14px;
+      position: relative;
+      overflow: hidden;
+      cursor: default;
+      box-shadow: var(--card-shadow);
+      transition: transform 0.3s cubic-bezier(0.22,1,0.36,1), box-shadow 0.3s ease;
+      opacity: 0;
+      transform: translateY(18px);
+    }
+
+    .kpi-card.visible {
+      animation: cardIn 0.5s cubic-bezier(0.22,1,0.36,1) forwards;
+    }
+    .kpi-card:nth-child(2) { animation-delay: 0.08s; }
+    .kpi-card:nth-child(3) { animation-delay: 0.16s; }
+
+    @keyframes cardIn {
+      from { opacity: 0; transform: translateY(18px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    /* left accent bar */
+    .kpi-card::before {
+      content: '';
+      position: absolute;
+      left: 0; top: 16px; bottom: 16px;
+      width: 4px;
+      border-radius: 0 3px 3px 0;
+      background: var(--accent);
+      transition: top 0.3s, bottom 0.3s;
+    }
+    .kpi-card:hover { transform: translateY(-3px); box-shadow: var(--card-shadow-hover); }
+    .kpi-card:hover::before { top: 8px; bottom: 8px; }
+
+    /* per-card accent variables */
+    .kpi-card.c1 { --accent: var(--c1-accent); --icon-bg: var(--c1-icon-bg); --icon-color: var(--c1-accent); --tag-bg: var(--c1-tag-bg); --tag-color: var(--c1-tag-color); --divider-c: var(--c1-divider); }
+    .kpi-card.c2 { --accent: var(--c2-accent); --icon-bg: var(--c2-icon-bg); --icon-color: var(--c2-accent); --tag-bg: var(--c2-tag-bg); --tag-color: var(--c2-tag-color); --divider-c: var(--c2-divider); }
+    .kpi-card.c3 { --accent: var(--c3-accent); --icon-bg: var(--c3-icon-bg); --icon-color: var(--c3-accent); --tag-bg: var(--c3-tag-bg); --tag-color: var(--c3-tag-color); --divider-c: var(--c3-divider); }
+
+    /* ── CARD TOP ROW (icon + badge) ────────────────────────── */
+    .kpi-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      /* FIXED: was 18px — halved to close the gap before the number */
+      margin-bottom: 10px;
+    }
+
+    .kpi-icon {
+      width: 40px; height: 40px;
+      border-radius: 11px;
+      background: var(--icon-bg);
+      display: flex; align-items: center; justify-content: center;
+      flex-shrink: 0;
+    }
+    .kpi-icon svg {
+      width: 19px; height: 19px;
+      fill: none;
+      stroke: var(--icon-color);
+      stroke-width: 2;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    .kpi-badge {
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.7px;
+      text-transform: uppercase;
+      padding: 4px 10px;
+      border-radius: 99px;
+      background: var(--tag-bg);
+      color: var(--tag-color);
+    }
+
+    /* ── NUMBER + LABEL ─────────────────────────────────────── */
+    .kpi-number {
+      /* FIXED: was 42px — slightly tighter at 38px so it fits cleanly */
+      font-size: 38px;
+      font-weight: 800;
+      line-height: 1;
+      letter-spacing: -1.5px;
+      /* FIXED: was 6px — reduced to 4px to keep number and label tight */
+      margin-bottom: 4px;
+      color: var(--accent);
+    }
+
+    .kpi-label {
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--text-label);
+    }
+
+    /* ── DIVIDER ────────────────────────────────────────────── */
+    .kpi-divider {
+      width: 100%;
+      height: 1px;
+      background: var(--divider-c);
+      /* FIXED: was 14px 0 12px — tightened to 10px 0 8px */
+      margin: 10px 0 8px;
+    }
+
+    /* ── META ROW ───────────────────────────────────────────── */
+    .kpi-meta {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 11px;
+      font-weight: 500;
+      color: var(--text-sub);
+    }
+    .kpi-meta .dot {
+      width: 6px; height: 6px;
+      border-radius: 50%;
+      background: var(--accent);
+      flex-shrink: 0;
+      opacity: 0.65;
+    }
+
+    /* ── STATES ─────────────────────────────────────────────── */
+    .kpi-state {
+      width: 100%;
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-direction: column;
+      gap: 10px;
+      color: #94a3b8;
+      font-size: 13px;
+      font-weight: 500;
+    }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .spin-icon {
+      width: 26px; height: 26px;
+      border: 2.5px solid #e2e8f0;
+      border-top-color: #2563eb;
+      border-radius: 50%;
+      animation: spin 0.75s linear infinite;
+    }
+  </style>
+</head>
+<body>
+
+<div class="kpi-wrapper">
+
+  <!-- loading -->
+  <div class="kpi-state" id="state-loading">
+    <div class="spin-icon"></div>
+    <div>Loading KPIs…</div>
+  </div>
+
+  <!-- error -->
+  <div class="kpi-state" id="state-error" style="display:none;">
+    <div style="font-size:22px;">⚠</div>
+    <div id="error-msg" style="color:#dc2626; font-weight:600;"></div>
+  </div>
+
+  <!-- grid -->
+  <div class="kpi-grid" id="kpi-grid" style="display:none;">
+
+    <!-- Card 1 – Total Assigned Items -->
+    <div class="kpi-card c1">
+      <div class="kpi-top">
+        <div class="kpi-icon">
+          <svg viewBox="0 0 24 24">
+            <polygon points="12 2 2 7 12 12 22 7 12 2"/>
+            <polyline points="2 17 12 22 22 17"/>
+            <polyline points="2 12 12 17 22 12"/>
+          </svg>
+        </div>
+        <div class="kpi-badge">Inventory</div>
+      </div>
+      <div class="kpi-number" id="val-1">—</div>
+      <div class="kpi-label">Total Assigned Items</div>
+      <div class="kpi-divider"></div>
+      <div class="kpi-meta"><div class="dot"></div><span>All items currently assigned</span></div>
+    </div>
+
+    <!-- Card 2 – Pending Repairs -->
+    <div class="kpi-card c2">
+      <div class="kpi-top">
+        <div class="kpi-icon">
+          <svg viewBox="0 0 24 24">
+            <circle cx="12" cy="12" r="10"/>
+            <polyline points="12 6 12 12 16 14"/>
+          </svg>
+        </div>
+        <div class="kpi-badge">Pending</div>
+      </div>
+      <div class="kpi-number" id="val-2">—</div>
+      <div class="kpi-label">Pending Repairs</div>
+      <div class="kpi-divider"></div>
+      <div class="kpi-meta"><div class="dot"></div><span>Excludes Resolved, Cancelled &amp; Closed</span></div>
+    </div>
+
+    <!-- Card 3 – Completed Repairs -->
+    <div class="kpi-card c3">
+      <div class="kpi-top">
+        <div class="kpi-icon">
+          <svg viewBox="0 0 24 24">
+            <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/>
+            <polyline points="22 4 12 14.01 9 11.01"/>
+          </svg>
+        </div>
+        <div class="kpi-badge">Done</div>
+      </div>
+      <div class="kpi-number" id="val-3">—</div>
+      <div class="kpi-label">Completed Repairs</div>
+      <div class="kpi-divider"></div>
+      <div class="kpi-meta"><div class="dot"></div><span>Status = Resolved</span></div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+(function () {
+
+  function showLoading() {
+    document.getElementById('state-loading').style.display = 'flex';
+    document.getElementById('state-error').style.display   = 'none';
+    document.getElementById('kpi-grid').style.display      = 'none';
+  }
+  function showError(msg) {
+    document.getElementById('state-loading').style.display = 'none';
+    document.getElementById('state-error').style.display   = 'flex';
+    document.getElementById('error-msg').textContent       = msg;
+  }
+  function showGrid() {
+    document.getElementById('state-loading').style.display = 'none';
+    document.getElementById('state-error').style.display   = 'none';
+    document.getElementById('kpi-grid').style.display      = 'grid';
+    document.querySelectorAll('.kpi-card').forEach(c => c.classList.add('visible'));
+  }
+
+  function animateCount(el, target, duration) {
+    if (target === 0) { el.textContent = '0'; return; }
+    const start = Date.now();
+    (function tick() {
+      const p = Math.min((Date.now() - start) / duration, 1);
+      el.textContent = Math.round((1 - Math.pow(1 - p, 3)) * target).toLocaleString();
+      if (p < 1) requestAnimationFrame(tick);
+    })();
+  }
+
+  async function fetchAllRecords(Reportname) {
+    let all = [], page = 1;
+    while (true) {
+      const res = await ZOHO.CREATOR.API.getAllRecords({ appName: 'item-repairr', reportName: Reportname, page, pageSize: 200 });
+      if (!res || !res.data || res.data.length === 0) break;
+      all = all.concat(res.data);
+      if (res.data.length < 200) break;
+      page++;
+    }
+    return all;
+  }
+
+  const EXCLUDED_STATUSES = new Set(['Resolved', 'Cancelled', 'Closed']);
+
+  function getStatus(record) {
+    const raw = record.Repair_Status || record.Status || '';
+    return (typeof raw === 'object' ? (raw.display_value || '') : raw).trim();
+  }
+
+  function computeKPIs(records, repair_request_records) {
+    let totalAssigned    = records.length;
+    let pendingRepairs   = 0;
+    let completedRepairs = 0;
+
+    repair_request_records.forEach(r => {
+      const status = getStatus(r);
+      if (status === 'Resolved')                        completedRepairs++;
+      if (status && !EXCLUDED_STATUSES.has(status))    pendingRepairs++;
+    });
+
+    return { totalAssigned, pendingRepairs, completedRepairs };
+  }
+
+  async function loadData() {
+    showLoading();
+    try {
+      const item_records           = await fetchAllRecords('All_Items');
+      const repair_request_records = await fetchAllRecords('All_Item_Repair_Requests');
+      const kpis = computeKPIs(item_records, repair_request_records);
+      showGrid();
+      setTimeout(() => {
+        animateCount(document.getElementById('val-1'), kpis.totalAssigned,    900);
+        animateCount(document.getElementById('val-2'), kpis.pendingRepairs,   900);
+        animateCount(document.getElementById('val-3'), kpis.completedRepairs, 900);
+      }, 120);
+    } catch (err) {
+      showError('Failed to load: ' + err.message);
+    }
+  }
+
+  async function init() {
+    try {
+      await ZOHO.CREATOR.init();
+      await loadData();
+    } catch (err) {
+      showError('SDK init failed: ' + err.message);
+    }
+  }
+
+  document.readyState === 'loading'
+    ? document.addEventListener('DOMContentLoaded', init)
+    : init();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,538 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8"/>
+<title>Asset Type Performance</title>
+<script src="https://js.zohostatic.com/creator/widgets/version/1.0/widgetsdk-min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+html, body {
+    width: 100%; height: 100%;
+    background: white;
+    font-family: 'DM Sans', sans-serif;
+    overflow: hidden;
+}
+
+.widget {
+    width: 100%;
+    height: 100%;
+    display: flex; flex-direction: column;
+    padding: 16px 18px 14px;
+    gap: 12px;
+}
+
+/* ── HEADER ── */
+.header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+.title {
+    font-size: 15px; font-weight: 700;
+    color: #1e293b; letter-spacing: -0.3px;
+}
+.header-right {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+/* ── DROPDOWN ── */
+.dropdown-wrap { position: relative; }
+.dropdown-wrap select {
+    appearance: none;
+    -webkit-appearance: none;
+    background: #fff;
+    border: 1.5px solid #e2e8f0;
+    border-radius: 10px;
+    padding: 7px 32px 7px 12px;
+    font-size: 12px; font-weight: 600;
+    font-family: 'DM Sans', sans-serif;
+    color: #1e293b;
+    cursor: pointer;
+    outline: none;
+    transition: border-color 0.15s;
+    min-width: 160px;
+}
+.dropdown-wrap select:hover { border-color: #6366f1; }
+.dropdown-wrap select:focus { border-color: #6366f1; box-shadow: 0 0 0 3px rgba(99,102,241,0.12); }
+.dropdown-arrow {
+    position: absolute; right: 10px; top: 50%;
+    transform: translateY(-50%);
+    pointer-events: none;
+    color: #94a3b8; font-size: 11px;
+}
+
+/* ── EXPORT BUTTON ── */
+.btn-export {
+     display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 6px 14px;
+            border-radius: 7px;
+            font-size: 12px;
+            color: white;
+            font-weight: 600;
+            background-color: #1a56db;
+            font-family: inherit;
+            cursor: pointer;
+            border: 1px solid transparent;
+            transition: all 0.18s;
+            white-space: nowrap;
+}
+.btn-export:hover    {   background: #1446bc;
+            transform: translateY(-1px);
+            box-shadow: 0 4px 14px rgba(26, 86, 219, 0.28);}
+.btn-export:active   { transform: scale(0.96); }
+.btn-export:disabled { opacity: 0.45; cursor: not-allowed; transform: none; }
+
+
+/* ── STATE BOX ── */
+.state-box {
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    gap: 10px; padding: 40px 0;
+}
+.spinner {
+    width: 26px; height: 26px;
+    border: 2.5px solid #e2e8f0;
+    border-top-color: #6366f1;
+    border-radius: 50%;
+    animation: spin 0.75s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+.state-text { font-size: 13px; color: #94a3b8; font-weight: 500; }
+.state-sub  { font-size: 11px; color: #cbd5e1; }
+.error-msg  { font-size: 13px; color: #ef4444; font-weight: 600; }
+
+/* ── CARDS GRID ── */
+.cards-grid {
+    flex: 1;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    grid-template-rows: repeat(2, 1fr);
+    gap: 10px;
+}
+
+.card {
+    background: #f8f9fc;
+    border-radius: 14px;
+    height: 100%;
+    border: 1px solid #f1f5f9;
+    padding: 14px 16px 12px;
+    display: flex; flex-direction: column;
+    gap: 8px;
+    justify-content: space-between;
+    transition: box-shadow 0.18s, transform 0.18s;
+}
+.card:hover {
+    box-shadow: 0 4px 20px rgba(0,0,0,0.07);
+    transform: translateY(-1px);
+}
+.card-label {
+    font-size: 11.5px; font-weight: 600;
+    color: #94a3b8; letter-spacing: 0.1px;
+    line-height: 1.3;
+}
+.card-value {
+    font-size: 26px; font-weight: 800;
+    color: #1e293b; letter-spacing: -0.8px;
+    line-height: 1;
+    transition: opacity 0.15s;
+}
+.card-value.updating { opacity: 0.25; }
+
+.card-accent {
+    height: 3px; border-radius: 99px;
+    opacity: 0.6;
+}
+.card:nth-child(1) .card-accent { background: #6366f1; }
+.card:nth-child(2) .card-accent { background: #10b981; }
+.card:nth-child(3) .card-accent { background: #3b82f6; }
+.card:nth-child(4) .card-accent { background: #f59e0b; }
+.card:nth-child(5) .card-accent { background: #f43f5e; }
+.card:nth-child(6) .card-accent { background: #14b8a6; }
+
+/* ── TOAST ── */
+.toast {
+    position: fixed;
+    bottom: 18px; right: 18px;
+    background: #1a1d23; color: #fff;
+    font-size: 12.5px; font-weight: 500;
+    font-family: 'DM Sans', sans-serif;
+    padding: 10px 16px;
+    border-radius: 9px;
+    box-shadow: 0 6px 20px rgba(0,0,0,0.22);
+    display: flex; align-items: center; gap: 7px;
+    transform: translateY(60px); opacity: 0;
+    transition: transform 0.3s cubic-bezier(0.22,1,0.36,1), opacity 0.25s;
+    z-index: 999; pointer-events: none;
+}
+.toast.show { transform: translateY(0); opacity: 1; }
+</style>
+</head>
+<body>
+<div class="widget">
+
+    <!-- HEADER -->
+    <div class="header">
+        <span class="title">Asset Type Performance</span>
+        <div class="header-right">
+            <div class="dropdown-wrap">
+                <select id="assetTypeSelect" disabled>
+                    <option value="__all__">All Types</option>
+                </select>
+                <span class="dropdown-arrow">▾</span>
+            </div>
+            <button class="btn-export" id="exportBtn" disabled onclick="exportCSV()">
+                ↓ Export CSV
+            </button>
+        </div>
+    </div>
+
+    <!-- STATE -->
+    <div class="state-box" id="stateBox">
+        <div class="spinner"></div>
+        <div class="state-text" id="stateText">Initialising…</div>
+        <div class="state-sub"  id="stateSub"></div>
+    </div>
+
+    <!-- CARDS -->
+    <div class="cards-grid" id="cardsGrid" style="display:none;">
+        <div class="card">
+            <div class="card-label">Total Assets</div>
+            <div class="card-value" id="v-totalAssets">—</div>
+            <div class="card-accent"></div>
+        </div>
+        <div class="card">
+            <div class="card-label">Value of Assets</div>
+            <div class="card-value" id="v-valueAssets">—</div>
+            <div class="card-accent"></div>
+        </div>
+        <div class="card">
+            <div class="card-label">Total Distributed</div>
+            <div class="card-value" id="v-distributed">—</div>
+            <div class="card-accent"></div>
+        </div>
+        <div class="card">
+            <div class="card-label">Total Repair Requests</div>
+            <div class="card-value" id="v-totalRepairs">—</div>
+            <div class="card-accent"></div>
+        </div>
+        <div class="card">
+            <div class="card-label">Assets In Repair</div>
+            <div class="card-value" id="v-inRepair">—</div>
+            <div class="card-accent"></div>
+        </div>
+        <div class="card">
+            <div class="card-label">Completed</div>
+            <div class="card-value" id="v-completed">—</div>
+            <div class="card-accent"></div>
+        </div>
+    </div>
+
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast">
+    <span>✓</span><span id="toast-msg">Exported!</span>
+</div>
+
+<script>
+(function () {
+
+    var APP             = 'item-repairr';
+    var RPT_ASSET_TYPES = 'Assets_Type';
+    var RPT_ITEMS       = 'All_Items';
+    var RPT_REPAIRS     = 'All_Item_Repair_Requests';
+
+    var IN_REPAIR_STATUSES = ['In Progress', 'On Hold', 'Waiting for parts'];
+    var COMPLETED_STATUS   = 'Resolved';
+
+    var allItems   = [];
+    var allRepairs = [];
+
+    /* Stores latest computed values + filter label for export */
+    var currentData        = null;
+    var currentFilterLabel = 'All Types';
+
+    var $ = function (id) { return document.getElementById(id); };
+
+    /* ══════════════════════════
+       INIT
+    ══════════════════════════ */
+    async function init() {
+        try {
+            await ZOHO.CREATOR.init();
+
+            setState('Fetching asset types…', '');
+            var typeRecords = await fetchAll(RPT_ASSET_TYPES);
+            buildDropdown(typeRecords);
+
+            setState('Fetching items…', typeRecords.length + ' asset types loaded');
+            allItems = await fetchAll(RPT_ITEMS);
+
+            setState('Fetching repair requests…', allItems.length + ' items loaded');
+            allRepairs = await fetchAll(RPT_REPAIRS);
+
+            if (allItems.length > 0)   console.log('[Widget] Sample item:', JSON.stringify(allItems[0]));
+            if (allRepairs.length > 0) console.log('[Widget] Sample repair:', JSON.stringify(allRepairs[0]));
+
+            showGrid();
+            applyFilter('__all__', 'All Types');
+
+            $('assetTypeSelect').disabled = false;
+            $('exportBtn').disabled       = false;
+
+            $('assetTypeSelect').addEventListener('change', function () {
+                var label = this.options[this.selectedIndex].text;
+                applyFilter(this.value, label);
+            });
+
+        } catch (e) {
+            console.error('[Widget Error]', e);
+            showError(e.message || 'Failed to load');
+        }
+    }
+
+    /* ══════════════════════════
+       FETCH ALL PAGES
+    ══════════════════════════ */
+    async function fetchAll(reportName) {
+        var all = [], page = 1;
+        while (true) {
+            var res = await ZOHO.CREATOR.API.getAllRecords({
+                appName:    APP,
+                reportName: reportName,
+                page:       page,
+                pageSize:   200
+            });
+            if (!res || !res.data || !res.data.length) break;
+            all = all.concat(res.data);
+            if (res.data.length < 200) break;
+            page++;
+        }
+        return all;
+    }
+
+    /* ══════════════════════════
+       BUILD DROPDOWN
+    ══════════════════════════ */
+    function buildDropdown(typeRecords) {
+        var sel = $('assetTypeSelect');
+        typeRecords.forEach(function (rec) {
+            var name = readField(rec, 'Asset_Type_Name');
+            var id   = String(rec.ID || rec.id || '');
+            if (!name || !id) return;
+            var opt         = document.createElement('option');
+            opt.value       = id;
+            opt.textContent = name;
+            sel.appendChild(opt);
+        });
+    }
+
+    /* ══════════════════════════
+       APPLY FILTER & COMPUTE
+    ══════════════════════════ */
+    function applyFilter(selectedTypeId, filterLabel) {
+        currentFilterLabel = filterLabel || 'All Types';
+
+        document.querySelectorAll('.card-value').forEach(function (el) {
+            el.classList.add('updating');
+        });
+
+        setTimeout(function () {
+
+            /* ── Filter items ── */
+            var items = allItems.filter(function (item) {
+                if (selectedTypeId === '__all__') return true;
+                var at = item['Asset_Type'];
+                if (!at) return false;
+                var atId = typeof at === 'object'
+                    ? String(at.ID || at.id || '')
+                    : String(at);
+                return atId === selectedTypeId;
+            });
+
+            /* ── Item ID set ── */
+            var itemIdSet = {};
+            items.forEach(function (item) {
+                var id = String(item.ID || item.id || '');
+                if (id) itemIdSet[id] = true;
+            });
+
+            /* ── Total Assets ── */
+            var totalAssets = items.length;
+
+            /* ── Value of Assets (raw number kept for export) ── */
+            var valueAssetsRaw = 0;
+            items.forEach(function (item) {
+                var raw = item['Price'];
+                if (raw === null || raw === undefined) return;
+                var n = parseFloat(String(raw).replace(/[^0-9.-]/g, ''));
+                if (!isNaN(n)) valueAssetsRaw += n;
+            });
+
+            /* ── Total Distributed ── */
+            var distributed = 0;
+            items.forEach(function (item) {
+                var a = item['Assigned_to'];
+                if (a === null || a === undefined || a === '') return;
+                if (typeof a === 'object') {
+                    var aid = String(a.ID || a.id || '').trim();
+                    var adv = String(a.display_value || '').trim();
+                    if (aid !== '' || (adv !== '' && adv !== '-')) distributed++;
+                } else {
+                    var astr = String(a).trim();
+                    if (astr !== '' && astr !== '-' && astr.toLowerCase() !== 'null') distributed++;
+                }
+            });
+
+            /* ── Repairs linked to filtered items ── */
+            var repairs = allRepairs.filter(function (r) {
+                var itemField = r['Item'];
+                if (!itemField) return false;
+                var linkedId = typeof itemField === 'object'
+                    ? String(itemField.ID || itemField.id || '')
+                    : String(itemField);
+                return itemIdSet[linkedId] === true;
+            });
+
+            var totalRepairs = repairs.length;
+
+            var inRepair = repairs.filter(function (r) {
+                return IN_REPAIR_STATUSES.indexOf(readStatus(r)) !== -1;
+            }).length;
+
+            var completed = repairs.filter(function (r) {
+                return readStatus(r) === COMPLETED_STATUS;
+            }).length;
+
+            /* ── Store for export ── */
+            currentData = {
+                totalAssets:     totalAssets,
+                valueAssetsRaw:  valueAssetsRaw,
+                valueAssets:     formatCurrency(valueAssetsRaw),
+                distributed:     distributed,
+                totalRepairs:    totalRepairs,
+                inRepair:        inRepair,
+                completed:       completed
+            };
+
+            /* ── Render cards ── */
+            $('v-totalAssets').textContent  = totalAssets.toLocaleString();
+            $('v-valueAssets').textContent  = formatCurrency(valueAssetsRaw);
+            $('v-distributed').textContent  = distributed.toLocaleString();
+            $('v-totalRepairs').textContent = totalRepairs.toLocaleString();
+            $('v-inRepair').textContent     = inRepair.toLocaleString();
+            $('v-completed').textContent    = completed.toLocaleString();
+
+            document.querySelectorAll('.card-value').forEach(function (el) {
+                el.classList.remove('updating');
+            });
+
+        }, 120);
+    }
+
+    /* ══════════════════════════
+       EXPORT CSV
+    ══════════════════════════ */
+    window.exportCSV = function () {
+        if (!currentData) return;
+
+        var now  = new Date();
+        var time = now.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+        var date = now.toISOString().split('T')[0];
+
+        var rows = [
+            ['Asset Type Performance \u2014 ' + currentFilterLabel],
+            ['Exported:', time],
+            [],
+            ['Sr. No', 'Metric', 'Value'],
+            [1, 'Total Assets',          currentData.totalAssets],
+            [2, 'Value of Assets',       currentData.valueAssets],
+            [3, 'Total Distributed',     currentData.distributed],
+            [4, 'Total Repair Requests', currentData.totalRepairs],
+            [5, 'Assets In Repair',      currentData.inRepair],
+            [6, 'Completed',             currentData.completed]
+        ];
+
+        var csv = rows.map(function (row) {
+            return row.map(function (cell) {
+                var s = String(cell === undefined ? '' : cell);
+                if (s.indexOf(',') !== -1 || s.indexOf('"') !== -1) {
+                    s = '"' + s.replace(/"/g, '""') + '"';
+                }
+                return s;
+            }).join(',');
+        }).join('\n');
+
+        var a = document.createElement('a');
+        a.href     = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
+        a.download = 'Asset_Type_Performance_' + currentFilterLabel.replace(/\s+/g, '_') + '_' + date + '.csv';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+
+        toast('CSV exported successfully!');
+    };
+
+    /* ══════════════════════════
+       HELPERS
+    ══════════════════════════ */
+    function readField(record, fieldName) {
+        var val = record[fieldName];
+        if (val === null || val === undefined) return '';
+        if (typeof val === 'object') return String(val.display_value || val.value || '').trim();
+        return String(val).trim();
+    }
+
+    function readStatus(repair) {
+        var s = repair['Status'];
+        if (!s) return '';
+        if (typeof s === 'object') return String(s.display_value || s.value || '').trim();
+        return String(s).trim();
+    }
+
+    function formatCurrency(n) {
+        if (isNaN(n) || n === 0) return '$0';
+        if (n >= 1000000) return '$' + (n / 1000000).toFixed(2) + 'M';
+        if (n >= 1000)    return '$' + (n / 1000).toFixed(1) + 'K';
+        return '$' + n.toFixed(0);
+    }
+
+    function setState(text, sub) {
+        $('stateText').textContent = text || '';
+        $('stateSub').textContent  = sub  || '';
+    }
+
+    function showGrid() {
+        $('stateBox').style.display  = 'none';
+        $('cardsGrid').style.display = 'grid';
+    }
+
+    function showError(msg) {
+        $('stateBox').style.display  = 'flex';
+        $('cardsGrid').style.display = 'none';
+        $('stateBox').innerHTML =
+            '<span class="error-msg">⚠ ' + msg + '</span>' +
+            '<span class="state-sub">Check browser console for details</span>';
+    }
+
+    function toast(msg) {
+        var el = $('toast');
+        $('toast-msg').textContent = msg;
+        el.classList.add('show');
+        setTimeout(function () { el.classList.remove('show'); }, 3000);
+    }
+
+    init();
+})();
+</script>
+</body>
+</html>
